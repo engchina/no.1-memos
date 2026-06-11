@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/usememos/memos/internal/desktop"
 	"github.com/usememos/memos/internal/idp"
 	"github.com/usememos/memos/internal/idp/oauth2"
 	"github.com/usememos/memos/internal/util"
@@ -458,6 +459,9 @@ func (s *APIV1Service) RefreshToken(ctx context.Context, _ *v1pb.RefreshTokenReq
 	}
 
 	if refreshToken == "" {
+		if s.Profile != nil && s.Profile.Desktop {
+			return s.desktopRefreshToken(ctx)
+		}
 		return nil, status.Errorf(codes.Unauthenticated, "refresh token not found")
 	}
 
@@ -465,6 +469,9 @@ func (s *APIV1Service) RefreshToken(ctx context.Context, _ *v1pb.RefreshTokenReq
 	authenticator := auth.NewAuthenticator(s.Store, s.Secret)
 	user, oldTokenID, err := authenticator.AuthenticateByRefreshToken(ctx, refreshToken)
 	if err != nil {
+		if s.Profile != nil && s.Profile.Desktop {
+			return s.desktopRefreshToken(ctx)
+		}
 		return nil, status.Errorf(codes.Unauthenticated, "invalid refresh token: %v", err)
 	}
 
@@ -511,6 +518,31 @@ func (s *APIV1Service) RefreshToken(ctx context.Context, _ *v1pb.RefreshTokenReq
 	)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to generate access token: %v", err)
+	}
+
+	return &v1pb.RefreshTokenResponse{
+		AccessToken: accessToken,
+		ExpiresAt:   timestamppb.New(expiresAt),
+	}, nil
+}
+
+// desktopRefreshToken issues a session for the local admin without
+// credentials. The desktop app runs a single-user loopback instance, so the
+// usual registration/login flow is skipped entirely: whenever the frontend
+// has no (or an expired) refresh token, it transparently gets a fresh
+// session for the auto-provisioned admin.
+func (s *APIV1Service) desktopRefreshToken(ctx context.Context) (*v1pb.RefreshTokenResponse, error) {
+	user, err := desktop.EnsureAdminUser(ctx, s.Store)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get local admin user: %v", err)
+	}
+	if user.RowStatus == store.Archived {
+		return nil, status.Errorf(codes.PermissionDenied, "local admin user is archived")
+	}
+
+	accessToken, expiresAt, err := s.doSignIn(ctx, user)
+	if err != nil {
+		return nil, err
 	}
 
 	return &v1pb.RefreshTokenResponse{

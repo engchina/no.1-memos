@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/usememos/memos/internal/desktop"
 	"github.com/usememos/memos/internal/profile"
 	"github.com/usememos/memos/internal/version"
 	"github.com/usememos/memos/internal/webhook"
@@ -36,6 +37,7 @@ var (
 		Run: func(_ *cobra.Command, _ []string) {
 			instanceProfile := &profile.Profile{
 				Demo:        viper.GetBool("demo"),
+				Desktop:     viper.GetBool("desktop"),
 				Addr:        viper.GetString("addr"),
 				Port:        viper.GetInt("port"),
 				UNIXSock:    viper.GetString("unix-sock"),
@@ -66,6 +68,16 @@ var (
 				cancel()
 				slog.Error("failed to migrate", "error", err)
 				return
+			}
+
+			if instanceProfile.Desktop {
+				// Provision the local admin before serving so the frontend
+				// never sees an uninitialized instance (no signup redirect).
+				if _, err := desktop.EnsureAdminUser(ctx, storeInstance); err != nil {
+					cancel()
+					slog.Error("failed to ensure desktop admin user", "error", err)
+					return
+				}
 			}
 
 			s, err := server.NewServer(ctx, instanceProfile, storeInstance)
@@ -118,6 +130,7 @@ func init() {
 	viper.SetDefault("port", 8081)
 
 	rootCmd.PersistentFlags().Bool("demo", false, "enable demo mode")
+	rootCmd.PersistentFlags().Bool("desktop", false, "desktop mode: auto-authenticate as the local admin user (loopback use only)")
 	rootCmd.PersistentFlags().String("addr", "", "address of server")
 	rootCmd.PersistentFlags().Int("port", 8081, "port of server")
 	rootCmd.PersistentFlags().String("unix-sock", "", "path to the unix socket, overrides --addr and --port")
@@ -129,6 +142,9 @@ func init() {
 	rootCmd.PersistentFlags().String("log-level", "info", "log verbosity level (debug, info, warn, error)")
 
 	if err := viper.BindPFlag("demo", rootCmd.PersistentFlags().Lookup("demo")); err != nil {
+		panic(err)
+	}
+	if err := viper.BindPFlag("desktop", rootCmd.PersistentFlags().Lookup("desktop")); err != nil {
 		panic(err)
 	}
 	if err := viper.BindPFlag("addr", rootCmd.PersistentFlags().Lookup("addr")); err != nil {

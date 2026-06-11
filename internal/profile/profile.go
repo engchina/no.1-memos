@@ -15,6 +15,10 @@ import (
 type Profile struct {
 	// Demo indicates if the server is in demo mode
 	Demo bool
+	// Desktop indicates the server runs embedded in the desktop app:
+	// registration/login are skipped and requests are auto-authenticated
+	// as the local admin user. Only safe on a loopback-bound instance.
+	Desktop bool
 	// Addr is the binding address for server
 	Addr string
 	// Port is the binding port for server

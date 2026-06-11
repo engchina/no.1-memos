@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "No.1 Memos",
+  "mainBinaryName": "no1-memos",
+  "version": "0.1.0",
+  "identifier": "com.no1.memos",
+  "build": {
+    "frontendDist": "../loading",
+    "beforeDevCommand": "node scripts/build-sidecar.mjs --if-missing",
+    "beforeBuildCommand": "node scripts/build-sidecar.mjs --if-missing"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "externalBin": ["binaries/memos"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

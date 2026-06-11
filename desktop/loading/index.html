@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>No.1 Memos</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+          sans-serif;
+        background: #fafafa;
+        color: #18181b;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #18181b;
+          color: #fafafa;
+        }
+      }
+      .container {
+        text-align: center;
+      }
+      .logo {
+        width: 72px;
+        height: 72px;
+        border-radius: 16px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin: 1rem 0 0.5rem;
+      }
+      .spinner {
+        margin: 1.25rem auto 0;
+        width: 28px;
+        height: 28px;
+        border: 3px solid rgba(125, 125, 125, 0.25);
+        border-top-color: currentColor;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .error {
+        display: none;
+        margin-top: 1.25rem;
+        color: #dc2626;
+        max-width: 28rem;
+      }
+      html[data-state="error"] .spinner {
+        display: none;
+      }
+      html[data-state="error"] .error {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <img class="logo" src="logo.webp" alt="" />
+      <h1>No.1 Memos</h1>
+      <p>Starting local server…</p>
+      <div class="spinner"></div>
+      <p class="error">
+        The local memos server failed to start. Please restart the application; if the problem
+        persists, check the application logs.
+      </p>
+    </div>
+  </body>
+</html>
