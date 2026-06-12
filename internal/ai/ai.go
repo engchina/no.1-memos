@@ -8,6 +8,8 @@ const (
 	ProviderOpenAI ProviderType = "OPENAI"
 	// ProviderGemini is Google's Gemini API.
 	ProviderGemini ProviderType = "GEMINI"
+	// ProviderOCIEnterpriseAI is OCI Generative AI Enterprise AI.
+	ProviderOCIEnterpriseAI ProviderType = "OCI_ENTERPRISE_AI"
 )
 
 // ProviderConfig configures a callable AI provider connection.
@@ -17,4 +19,5 @@ type ProviderConfig struct {
 	Type     ProviderType
 	Endpoint string
 	APIKey   string
+	Project  string
 }

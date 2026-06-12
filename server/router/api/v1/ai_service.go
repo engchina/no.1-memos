@@ -216,6 +216,7 @@ func convertAIProviderConfigFromStore(provider *storepb.AIProviderConfig) ai.Pro
 		Type:     convertAIProviderTypeFromStore(provider.GetType()),
 		Endpoint: provider.GetEndpoint(),
 		APIKey:   provider.GetApiKey(),
+		Project:  provider.GetProject(),
 	}
 }
 
@@ -225,6 +226,8 @@ func convertAIProviderTypeFromStore(providerType storepb.AIProviderType) ai.Prov
 		return ai.ProviderOpenAI
 	case storepb.AIProviderType_GEMINI:
 		return ai.ProviderGemini
+	case storepb.AIProviderType_OCI_ENTERPRISE_AI:
+		return ai.ProviderOCIEnterpriseAI
 	default:
 		return ""
 	}

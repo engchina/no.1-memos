@@ -169,6 +169,12 @@ func (s *APIV1Service) CreateUser(ctx context.Context, request *v1pb.CreateUserR
 	// Get current user (might be nil for unauthenticated requests)
 	currentUser, _ := s.fetchCurrentUser(ctx)
 
+	// Desktop mode has no self-registration: the local admin is provisioned
+	// automatically, and only that admin may create additional users.
+	if s.Profile != nil && s.Profile.Desktop && (currentUser == nil || currentUser.Role != store.RoleAdmin) {
+		return nil, status.Errorf(codes.PermissionDenied, "user registration is disabled in desktop mode")
+	}
+
 	if request.User == nil {
 		return nil, status.Errorf(codes.InvalidArgument, "user is required")
 	}

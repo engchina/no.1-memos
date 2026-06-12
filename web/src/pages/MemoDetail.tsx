@@ -1,7 +1,6 @@
-import { Code, ConnectError } from "@connectrpc/connect";
 import { ArrowUpLeftFromCircleIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import MemoCommentSection from "@/components/MemoCommentSection";
 import { MentionResolutionProvider } from "@/components/MemoContent/MentionResolutionContext";
 import { MemoDetailSidebar, MemoDetailSidebarDrawer } from "@/components/MemoDetailSidebar";
@@ -11,9 +10,7 @@ import { memoNamePrefix } from "@/helpers/resource-names";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import useMemoDetailError from "@/hooks/useMemoDetailError";
 import { useMemo, useMemoComments } from "@/hooks/useMemoQueries";
-import { useSharedMemo, withShareAttachmentLinks } from "@/hooks/useMemoShareQueries";
 import { cn } from "@/lib/utils";
-import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 
 const MemoDetail = () => {
   const md = useMediaQuery("md");
@@ -22,22 +19,9 @@ const MemoDetail = () => {
   const location = useLocation();
   const { state: locationState, hash } = location;
 
-  // Detect share mode from the route parameter.
-  const shareToken = params.token;
-  const isShareMode = !!shareToken;
-
-  // Primary memo fetch — share token or direct name.
+  // Primary memo fetch from the direct memo route.
   const memoNameFromParams = params.uid ? `${memoNamePrefix}${params.uid}` : "";
-  const {
-    data: memoFromDirect,
-    error: directError,
-    isLoading: directLoading,
-  } = useMemo(memoNameFromParams, { enabled: !isShareMode && !!memoNameFromParams });
-  const { data: memoFromShare, error: shareError, isLoading: shareLoading } = useSharedMemo(shareToken ?? "", { enabled: isShareMode });
-
-  const memo = isShareMode ? memoFromShare : memoFromDirect;
-  const error = isShareMode ? shareError : directError;
-  const isLoading = isShareMode ? shareLoading : directLoading;
+  const { data: memo, error, isLoading } = useMemo(memoNameFromParams, { enabled: !!memoNameFromParams });
   const memoName = memo?.name ?? memoNameFromParams;
 
   useMemoDetailError({
@@ -59,28 +43,17 @@ const MemoDetail = () => {
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [hash, comments]);
 
-  if (isShareMode) {
-    const isNotFound = error instanceof ConnectError && (error.code === Code.NotFound || error.code === Code.Unauthenticated);
-    if (isNotFound || (!isLoading && !memo)) {
-      return <Navigate to="/404" replace />;
-    }
-  }
-
   if (isLoading || !memo) {
     return null;
   }
 
-  // In share mode, rewrite attachment URLs to include the share token for unauthenticated access.
-  const displayMemo = isShareMode
-    ? { ...memo, attachments: withShareAttachmentLinks(memo.attachments as Attachment[], shareToken!) }
-    : memo;
-  const mentionResolutionContents = [displayMemo.content, ...comments.map((comment) => comment.content)];
+  const mentionResolutionContents = [memo.content, ...comments.map((comment) => comment.content)];
 
   return (
     <section className="@container w-full max-w-5xl min-h-full flex flex-col justify-start items-center sm:pt-3 md:pt-6 pb-8">
       {!md && (
         <MobileHeader>
-          <MemoDetailSidebarDrawer memo={displayMemo} onShareImageOpen={() => setShareImageDialogOpen(true)} />
+          <MemoDetailSidebarDrawer memo={memo} onShareImageOpen={() => setShareImageDialogOpen(true)} />
         </MobileHeader>
       )}
       <MentionResolutionProvider contents={mentionResolutionContents}>
@@ -100,21 +73,20 @@ const MemoDetail = () => {
               </div>
             )}
             <MemoView
-              key={`${displayMemo.name}-${displayMemo.updateTime}`}
-              memo={displayMemo}
+              key={`${memo.name}-${memo.updateTime}`}
+              memo={memo}
               compact={false}
               parentPage={locationState?.from}
               shareImageDialogOpen={shareImageDialogOpen}
               showCreator
-              showVisibility
               showPinned
               onShareImageDialogOpenChange={setShareImageDialogOpen}
             />
-            <MemoCommentSection memo={displayMemo} comments={comments} parentPage={locationState?.from} />
+            <MemoCommentSection memo={memo} comments={comments} parentPage={locationState?.from} />
           </div>
           {md && (
             <div className="sticky top-0 left-0 shrink-0 -mt-6 w-56 h-full">
-              <MemoDetailSidebar className="py-6" memo={displayMemo} onShareImageOpen={() => setShareImageDialogOpen(true)} />
+              <MemoDetailSidebar className="py-6" memo={memo} onShareImageOpen={() => setShareImageDialogOpen(true)} />
             </div>
           )}
         </div>

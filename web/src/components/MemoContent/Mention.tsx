@@ -27,14 +27,8 @@ export const Mention: React.FC<MentionProps> = ({
   }
 
   return (
-    <a
-      href={`/u/${username}`}
-      className={cn("text-blue-600 underline-offset-2 hover:underline dark:text-blue-400", className)}
-      data-mention={username}
-      title={`@${username}`}
-      {...props}
-    >
+    <span className={cn("text-blue-600 dark:text-blue-400", className)} data-mention={username} title={`@${username}`} {...props}>
       {children}
-    </a>
+    </span>
   );
 };

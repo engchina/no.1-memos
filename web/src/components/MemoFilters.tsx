@@ -1,16 +1,5 @@
 import { isEqual } from "lodash-es";
-import {
-  BookmarkIcon,
-  CalendarIcon,
-  CheckCircleIcon,
-  CodeIcon,
-  EyeIcon,
-  HashIcon,
-  LinkIcon,
-  LucideIcon,
-  SearchIcon,
-  XIcon,
-} from "lucide-react";
+import { BookmarkIcon, CalendarIcon, CheckCircleIcon, CodeIcon, HashIcon, LinkIcon, LucideIcon, SearchIcon, XIcon } from "lucide-react";
 import { FilterFactor, getMemoFilterKey, MemoFilter, useMemoFilterContext } from "@/contexts/MemoFilterContext";
 import { useTranslate } from "@/utils/i18n";
 
@@ -22,10 +11,6 @@ interface FilterConfig {
 const FILTER_CONFIGS: Record<FilterFactor, FilterConfig> = {
   tagSearch: {
     icon: HashIcon,
-    getLabel: (value) => value,
-  },
-  visibility: {
-    icon: EyeIcon,
     getLabel: (value) => value,
   },
   contentSearch: {

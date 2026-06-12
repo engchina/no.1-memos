@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router-dom";
 
 export type FilterFactor =
   | "tagSearch"
-  | "visibility"
   | "contentSearch"
   | "displayTime"
   | "pinned"

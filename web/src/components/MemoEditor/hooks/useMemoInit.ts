@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Memo, Visibility } from "@/types/proto/api/v1/memo_service_pb";
+import type { Memo } from "@/types/proto/api/v1/memo_service_pb";
 import type { EditorRefActions } from "../Editor";
 import { cacheService, memoService } from "../services";
 import { useEditorContext } from "../state";
@@ -10,19 +10,10 @@ interface UseMemoInitOptions {
   cacheKey?: string;
   username: string;
   autoFocus?: boolean;
-  defaultVisibility?: Visibility;
   defaultCreateTime?: Date;
 }
 
-export const useMemoInit = ({
-  editorRef,
-  memo,
-  cacheKey,
-  username,
-  autoFocus,
-  defaultVisibility,
-  defaultCreateTime,
-}: UseMemoInitOptions) => {
+export const useMemoInit = ({ editorRef, memo, cacheKey, username, autoFocus, defaultCreateTime }: UseMemoInitOptions) => {
   const { actions, dispatch } = useEditorContext();
   const initializedRef = useRef(false);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -41,9 +32,6 @@ export const useMemoInit = ({
       if (cachedContent) {
         dispatch(actions.updateContent(cachedContent));
       }
-      if (defaultVisibility !== undefined) {
-        dispatch(actions.setMetadata({ visibility: defaultVisibility }));
-      }
       if (defaultCreateTime) {
         dispatch(actions.setTimestamps({ createTime: defaultCreateTime, updateTime: defaultCreateTime }));
       }
@@ -54,7 +42,7 @@ export const useMemoInit = ({
     }
 
     setIsInitialized(true);
-  }, [memo, cacheKey, username, autoFocus, defaultVisibility, defaultCreateTime, actions, dispatch, editorRef]);
+  }, [memo, cacheKey, username, autoFocus, defaultCreateTime, actions, dispatch, editorRef]);
 
   return { isInitialized };
 };

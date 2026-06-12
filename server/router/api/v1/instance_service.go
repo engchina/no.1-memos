@@ -186,6 +186,10 @@ func (s *APIV1Service) UpdateInstanceSetting(ctx context.Context, request *v1pb.
 	}
 
 	updateSetting := convertInstanceSettingToStore(request.Setting)
+	moveExistingLocalFiles := false
+	if storage := request.Setting.GetStorageSetting(); storage != nil {
+		moveExistingLocalFiles = storage.GetMoveExistingLocalFiles()
+	}
 
 	// Preserve write-only credential fields when the caller sends an empty value.
 	// An empty string means "no change", not "clear the credential".
@@ -201,11 +205,18 @@ func (s *APIV1Service) UpdateInstanceSetting(ctx context.Context, request *v1pb.
 			}
 		}
 	case storepb.InstanceSettingKey_STORAGE:
-		if storage := updateSetting.GetStorageSetting(); storage != nil && storage.S3Config != nil && storage.S3Config.AccessKeySecret == "" {
-			existing, err := s.Store.GetInstanceStorageSetting(ctx)
-			if err == nil && existing != nil && existing.S3Config != nil {
+		storage := updateSetting.GetStorageSetting()
+		existing, err := s.Store.GetInstanceStorageSetting(ctx)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to get existing storage setting: %v", err)
+		}
+		if storage != nil && storage.S3Config != nil && storage.S3Config.AccessKeySecret == "" {
+			if existing != nil && existing.S3Config != nil {
 				storage.S3Config.AccessKeySecret = existing.S3Config.AccessKeySecret
 			}
+		}
+		if err := s.prepareInstanceStorageSettingForUpdate(ctx, existing, storage, moveExistingLocalFiles); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid storage setting: %v", err)
 		}
 	case storepb.InstanceSettingKey_AI:
 		if err := s.prepareInstanceAISettingForUpdate(ctx, updateSetting.GetAiSetting()); err != nil {
@@ -297,6 +308,30 @@ func sameSMTPConnectionIdentity(setting, existing *storepb.InstanceNotificationS
 		strings.TrimSpace(setting.SmtpUsername) == strings.TrimSpace(existing.SmtpUsername) &&
 		setting.UseTls == existing.UseTls &&
 		setting.UseSsl == existing.UseSsl
+}
+
+func (s *APIV1Service) prepareInstanceStorageSettingForUpdate(
+	ctx context.Context,
+	existing *storepb.InstanceStorageSetting,
+	setting *storepb.InstanceStorageSetting,
+	moveExistingLocalFiles bool,
+) error {
+	if setting == nil {
+		return errors.New("storage setting is required")
+	}
+
+	if setting.StorageType == storepb.InstanceStorageSetting_LOCAL ||
+		setting.StorageType == storepb.InstanceStorageSetting_STORAGE_TYPE_UNSPECIFIED {
+		if err := ensureLocalStorageBasePath(s.Profile, setting); err != nil {
+			return err
+		}
+		if moveExistingLocalFiles {
+			if err := s.moveExistingLocalAttachmentFiles(ctx, existing, setting); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func convertInstanceSettingFromStore(setting *storepb.InstanceSetting) *v1pb.InstanceSetting {
@@ -428,6 +463,7 @@ func convertInstanceStorageSettingFromStore(settingpb *storepb.InstanceStorageSe
 		StorageType:       v1pb.InstanceSetting_StorageSetting_StorageType(settingpb.StorageType),
 		FilepathTemplate:  settingpb.FilepathTemplate,
 		UploadSizeLimitMb: settingpb.UploadSizeLimitMb,
+		LocalStoragePath:  settingpb.LocalStoragePath,
 	}
 	if settingpb.S3Config != nil {
 		setting.S3Config = &v1pb.InstanceSetting_StorageSetting_S3Config{
@@ -450,6 +486,7 @@ func convertInstanceStorageSettingToStore(setting *v1pb.InstanceSetting_StorageS
 		StorageType:       storepb.InstanceStorageSetting_StorageType(setting.StorageType),
 		FilepathTemplate:  setting.FilepathTemplate,
 		UploadSizeLimitMb: setting.UploadSizeLimitMb,
+		LocalStoragePath:  strings.TrimSpace(setting.LocalStoragePath),
 	}
 	if setting.S3Config != nil {
 		settingpb.S3Config = &storepb.StorageS3Config{
@@ -583,6 +620,7 @@ func convertInstanceAISettingFromStore(setting *storepb.InstanceAISetting) *v1pb
 			Title:      provider.GetTitle(),
 			Type:       v1pb.InstanceSetting_AIProviderType(provider.GetType()),
 			Endpoint:   provider.GetEndpoint(),
+			Project:    provider.GetProject(),
 			ApiKeySet:  apiKey != "",
 			ApiKeyHint: maskAPIKey(apiKey),
 		})
@@ -607,7 +645,8 @@ func convertInstanceAISettingToStore(setting *v1pb.InstanceSetting_AISetting) *s
 			Id:       provider.GetId(),
 			Title:    provider.GetTitle(),
 			Type:     storepb.AIProviderType(provider.GetType()),
-			Endpoint: provider.GetEndpoint(),
+			Endpoint: strings.TrimSpace(provider.GetEndpoint()),
+			Project:  strings.TrimSpace(provider.GetProject()),
 			ApiKey:   provider.GetApiKey(),
 		})
 	}
@@ -686,16 +725,29 @@ func (s *APIV1Service) prepareInstanceAISettingForUpdate(ctx context.Context, se
 		if provider.Title == "" {
 			return errors.New("provider title is required")
 		}
-		if provider.Type != storepb.AIProviderType_OPENAI && provider.Type != storepb.AIProviderType_GEMINI {
+		if provider.Type != storepb.AIProviderType_OPENAI &&
+			provider.Type != storepb.AIProviderType_GEMINI &&
+			provider.Type != storepb.AIProviderType_OCI_ENTERPRISE_AI {
 			return errors.Errorf("provider %q has unsupported type", provider.Id)
 		}
 
 		provider.Endpoint = strings.TrimSpace(provider.Endpoint)
+		provider.Project = strings.TrimSpace(provider.Project)
 		if provider.Type == storepb.AIProviderType_OPENAI && provider.Endpoint == "" {
 			provider.Endpoint = "https://api.openai.com/v1"
 		}
 		if provider.Type == storepb.AIProviderType_GEMINI && provider.Endpoint == "" {
 			provider.Endpoint = "https://generativelanguage.googleapis.com/v1beta"
+		}
+		if provider.Type == storepb.AIProviderType_OCI_ENTERPRISE_AI {
+			if provider.Endpoint == "" {
+				return errors.Errorf("provider %q endpoint is required", provider.Id)
+			}
+			if provider.Project == "" {
+				return errors.Errorf("provider %q project is required", provider.Id)
+			}
+		} else {
+			provider.Project = ""
 		}
 
 		if provider.ApiKey == "" {
@@ -733,15 +785,18 @@ func preparePersistedTranscriptionConfig(setting *storepb.InstanceAISetting, exi
 	cfg.Prompt = strings.TrimSpace(cfg.Prompt)
 
 	if cfg.ProviderId != "" {
-		referenced := false
+		var referencedProvider *storepb.AIProviderConfig
 		for _, provider := range setting.Providers {
 			if provider != nil && provider.Id == cfg.ProviderId {
-				referenced = true
+				referencedProvider = provider
 				break
 			}
 		}
-		if !referenced {
+		if referencedProvider == nil {
 			return errors.Errorf("transcription provider_id %q does not reference any configured provider", cfg.ProviderId)
+		}
+		if !supportsTranscriptionProviderType(referencedProvider.GetType()) {
+			return errors.Errorf("transcription provider %q does not support transcription", cfg.ProviderId)
 		}
 	}
 
@@ -755,6 +810,10 @@ func preparePersistedTranscriptionConfig(setting *storepb.InstanceAISetting, exi
 		return errors.Errorf("transcription prompt is too long; maximum length is %d characters", maxTranscriptionConfigPromptLength)
 	}
 	return nil
+}
+
+func supportsTranscriptionProviderType(providerType storepb.AIProviderType) bool {
+	return providerType == storepb.AIProviderType_OPENAI || providerType == storepb.AIProviderType_GEMINI
 }
 
 func maskAPIKey(apiKey string) string {

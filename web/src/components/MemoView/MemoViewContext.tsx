@@ -41,7 +41,7 @@ export const useMemoViewDerived = () => {
   const { timeBasis } = useView();
   const location = useLocation();
 
-  const isInMemoDetailPage = location.pathname.startsWith(`/${memo.name}`) || location.pathname.startsWith("/memos/shares/");
+  const isInMemoDetailPage = location.pathname.startsWith(`/${memo.name}`);
   const commentAmount = computeCommentAmount(memo);
 
   const createTime = memo.createTime ? timestampDate(memo.createTime) : undefined;

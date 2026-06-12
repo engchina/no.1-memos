@@ -2,31 +2,15 @@ import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import { useInstance } from "./contexts/InstanceContext";
 import { MemoFilterProvider } from "./contexts/MemoFilterContext";
-import useNavigateTo from "./hooks/useNavigateTo";
 import { useUserLocale } from "./hooks/useUserLocale";
 import { useUserTheme } from "./hooks/useUserTheme";
-import { cleanupExpiredOAuthState } from "./utils/oauth";
 
 const App = () => {
-  const navigateTo = useNavigateTo();
-  const { profile: instanceProfile, profileLoaded, generalSetting: instanceGeneralSetting } = useInstance();
+  const { generalSetting: instanceGeneralSetting } = useInstance();
 
   // Apply user preferences reactively
   useUserLocale();
   useUserTheme();
-
-  // Clean up expired OAuth states on app initialization
-  useEffect(() => {
-    cleanupExpiredOAuthState();
-  }, []);
-
-  // Redirect to sign up page if instance not initialized (no admin account exists yet).
-  // Guard with profileLoaded so a fetch failure doesn't incorrectly trigger the redirect.
-  useEffect(() => {
-    if (profileLoaded && !instanceProfile.admin) {
-      navigateTo("/auth/signup");
-    }
-  }, [profileLoaded, instanceProfile.admin, navigateTo]);
 
   useEffect(() => {
     if (instanceGeneralSetting.additionalStyle) {

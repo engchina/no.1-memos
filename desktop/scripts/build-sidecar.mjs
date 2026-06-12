@@ -16,6 +16,31 @@ const desktopDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 const repoRoot = path.resolve(desktopDir, "..");
 const webDir = path.join(repoRoot, "web");
 
+// Locate the Go toolchain: PATH first, then well-known install locations
+// (fresh Windows shells often miss the PATH entry added by the installer).
+function resolveGoBinary() {
+  const candidates =
+    process.platform === "win32"
+      ? [
+          "go",
+          path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Go", "bin", "go.exe"),
+          path.join(process.env.LOCALAPPDATA ?? "", "Programs", "Go", "bin", "go.exe"),
+        ]
+      : ["go", "/usr/local/go/bin/go", "/opt/homebrew/bin/go"];
+  for (const candidate of candidates) {
+    try {
+      execFileSync(candidate, ["version"], { stdio: "ignore" });
+      return candidate;
+    } catch {
+      // keep trying
+    }
+  }
+  console.error(
+    "Go toolchain not found. Install Go (https://go.dev/dl/) or add it to PATH.",
+  );
+  process.exit(1);
+}
+
 const args = process.argv.slice(2);
 const flagValue = (name) => {
   const index = args.indexOf(name);
@@ -73,11 +98,12 @@ if (commit) {
   ldflags += ` -X github.com/usememos/memos/internal/version.Commit=${commit}`;
 }
 
+const goBinary = resolveGoBinary();
 console.log(`Building memos sidecar for ${goos}/${goarch} -> ${outputPath}`);
 mkdirSync(path.dirname(outputPath), { recursive: true });
 rmSync(outputPath, { force: true });
 execFileSync(
-  "go",
+  goBinary,
   [
     "build",
     "-trimpath",

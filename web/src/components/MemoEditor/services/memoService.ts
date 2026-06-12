@@ -5,7 +5,7 @@ import { memoServiceClient } from "@/connect";
 import type { Attachment } from "@/types/proto/api/v1/attachment_service_pb";
 import { AttachmentSchema } from "@/types/proto/api/v1/attachment_service_pb";
 import type { Memo } from "@/types/proto/api/v1/memo_service_pb";
-import { MemoSchema } from "@/types/proto/api/v1/memo_service_pb";
+import { MemoSchema, Visibility } from "@/types/proto/api/v1/memo_service_pb";
 import type { EditorState } from "../state";
 import { uploadService } from "./uploadService";
 
@@ -104,7 +104,7 @@ export const memoService = {
     // 3. Create new memo or comment
     const memoData = create(MemoSchema, {
       content: state.content,
-      visibility: state.metadata.visibility,
+      visibility: Visibility.PRIVATE,
       attachments: toAttachmentReferences(allAttachments),
       relations: state.metadata.relations,
       location: state.metadata.location,

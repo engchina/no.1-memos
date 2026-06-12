@@ -8,9 +8,9 @@ body:
         Thanks for reporting a bug. Please help maintainers reproduce it on current code.
 
         Before submitting:
-        - Search [existing issues](https://github.com/usememos/memos/issues) to avoid duplicates.
-        - Upgrade and retest with the [latest release](https://github.com/usememos/memos/releases/latest), current `main`, or the [demo site](https://demo.usememos.com/).
-        - Use [Discussions](https://github.com/usememos/memos/discussions) for questions, setup help, or configuration troubleshooting.
+        - Search [existing issues](https://github.com/engchina/no.1-memos/issues) to avoid duplicates.
+        - Upgrade and retest with the [latest release](https://github.com/engchina/no.1-memos/releases/latest), current `main`, or the [demo site](https://demo.usememos.com/).
+        - Use [Discussions](https://github.com/engchina/no.1-memos/discussions) for questions, setup help, or configuration troubleshooting.
 
         Maintainers normally fix bugs in current code and future releases, not older released versions.
 

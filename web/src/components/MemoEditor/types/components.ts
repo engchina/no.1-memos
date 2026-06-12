@@ -1,5 +1,5 @@
 import type { ClipboardEvent, ForwardedRef, RefObject } from "react";
-import type { Location, Memo, Visibility } from "@/types/proto/api/v1/memo_service_pb";
+import type { Location, Memo } from "@/types/proto/api/v1/memo_service_pb";
 import type { EditorRefActions } from "../Editor";
 import type { Command } from "../Editor/commands";
 import type { EditorState } from "../state";
@@ -91,10 +91,4 @@ export interface EditorProps {
   isInIME?: boolean;
   onCompositionStart?: () => void;
   onCompositionEnd?: () => void;
-}
-
-export interface VisibilitySelectorProps {
-  value: Visibility;
-  onChange: (visibility: Visibility) => void;
-  onOpenChange?: (open: boolean) => void;
 }

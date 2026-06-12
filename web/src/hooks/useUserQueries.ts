@@ -28,7 +28,6 @@ export const userKeys = {
   allUserStats: (request: Partial<ListAllUserStatsQuery>) => [...userKeys.stats(), "all", request] as const,
   currentUser: () => [...userKeys.all, "current"] as const,
   shortcuts: () => [...userKeys.all, "shortcuts"] as const,
-  notifications: () => [...userKeys.all, "notifications"] as const,
   byNames: (names: string[]) => [...userKeys.all, "byNames", ...[...names].sort()] as const,
   byUsernames: (usernames: string[]) => [...userKeys.all, "byUsernames", ...[...usernames].sort()] as const,
 };
@@ -77,23 +76,6 @@ export function useShortcuts() {
       const { shortcuts } = await shortcutServiceClient.listShortcuts({});
       return shortcuts;
     },
-  });
-}
-
-export function useNotifications() {
-  const currentUser = useCurrentUser();
-
-  return useQuery({
-    queryKey: userKeys.notifications(),
-    queryFn: async () => {
-      if (!currentUser?.name) {
-        return [];
-      }
-      const { notifications } = await userServiceClient.listUserNotifications({ parent: currentUser.name });
-      return notifications;
-    },
-    enabled: !!currentUser?.name,
-    staleTime: 1000 * 30, // 30 seconds - notifications should update frequently
   });
 }
 
@@ -156,21 +138,6 @@ export function useUpdateUser() {
   });
 }
 
-export function useDeleteUser() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (name: string) => {
-      await userServiceClient.deleteUser({ name });
-      return name;
-    },
-    onSuccess: (name) => {
-      queryClient.removeQueries({ queryKey: userKeys.detail(name) });
-      queryClient.invalidateQueries({ queryKey: userKeys.all });
-    },
-  });
-}
-
 // Hook to fetch user settings
 export function useUserSettings(parent?: string) {
   return useQuery({
@@ -201,17 +168,6 @@ export function useUpdateUserSetting() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...userKeys.all, "settings"] });
-    },
-  });
-}
-
-// Hook to list all users
-export function useListUsers() {
-  return useQuery({
-    queryKey: userKeys.all,
-    queryFn: async () => {
-      const { users } = await userServiceClient.listUsers({});
-      return users;
     },
   });
 }

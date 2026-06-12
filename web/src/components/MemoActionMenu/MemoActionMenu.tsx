@@ -7,7 +7,6 @@ import {
   CopyIcon,
   Edit3Icon,
   FileTextIcon,
-  LinkIcon,
   ListChecksIcon,
   ListRestartIcon,
   MoreVerticalIcon,
@@ -51,7 +50,6 @@ const MemoActionMenu = (props: MemoActionMenuProps) => {
     handleTogglePinMemoBtnClick,
     handleEditMemoClick,
     handleToggleMemoStatusClick,
-    handleCopyLink,
     handleCopyContent,
     handleCheckAllTaskListItemsClick,
     handleUncheckAllTaskListItemsClick,
@@ -95,10 +93,6 @@ const MemoActionMenu = (props: MemoActionMenuProps) => {
               {t("common.copy")}
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              <DropdownMenuItem onClick={handleCopyLink}>
-                <LinkIcon className="w-4 h-auto" />
-                {t("memo.copy-link")}
-              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleCopyContent}>
                 <FileTextIcon className="w-4 h-auto" />
                 {t("memo.copy-content")}

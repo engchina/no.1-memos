@@ -197,6 +197,7 @@ func TestInstanceSettingStorageSetting(t *testing.T) {
 	require.Equal(t, storepb.InstanceStorageSetting_LOCAL, storageSetting.StorageType)
 	require.Equal(t, int64(30), storageSetting.UploadSizeLimitMb)
 	require.Equal(t, "assets/{timestamp}_{uuid}_{filename}", storageSetting.FilepathTemplate)
+	require.Empty(t, storageSetting.LocalStoragePath)
 
 	// Set custom storage setting
 	_, err = ts.UpsertInstanceSetting(ctx, &storepb.InstanceSetting{
@@ -206,6 +207,7 @@ func TestInstanceSettingStorageSetting(t *testing.T) {
 				StorageType:       storepb.InstanceStorageSetting_LOCAL,
 				UploadSizeLimitMb: 100,
 				FilepathTemplate:  "uploads/{date}/{filename}",
+				LocalStoragePath:  "custom-assets",
 			},
 		},
 	})
@@ -217,6 +219,7 @@ func TestInstanceSettingStorageSetting(t *testing.T) {
 	require.Equal(t, storepb.InstanceStorageSetting_LOCAL, storageSetting.StorageType)
 	require.Equal(t, int64(100), storageSetting.UploadSizeLimitMb)
 	require.Equal(t, "uploads/{date}/{filename}", storageSetting.FilepathTemplate)
+	require.Equal(t, "custom-assets", storageSetting.LocalStoragePath)
 
 	ts.Close()
 }
@@ -355,6 +358,14 @@ func TestInstanceSettingAISetting(t *testing.T) {
 						Endpoint: "https://generativelanguage.googleapis.com/v1beta",
 						ApiKey:   "gemini-test",
 					},
+					{
+						Id:       "oci-main",
+						Title:    "OCI Enterprise AI",
+						Type:     storepb.AIProviderType_OCI_ENTERPRISE_AI,
+						Endpoint: "https://inference.generativeai.us-chicago-1.oci.oraclecloud.com/openai/v1",
+						ApiKey:   "oci-test",
+						Project:  "ocid1.generativeaiproject.oc1.us-chicago-1.example",
+					},
 				},
 			},
 		},
@@ -363,10 +374,12 @@ func TestInstanceSettingAISetting(t *testing.T) {
 
 	aiSetting, err = ts.GetInstanceAISetting(ctx)
 	require.NoError(t, err)
-	require.Len(t, aiSetting.Providers, 2)
+	require.Len(t, aiSetting.Providers, 3)
 	require.Equal(t, "openai-main", aiSetting.Providers[0].Id)
 	require.Equal(t, "sk-test", aiSetting.Providers[0].ApiKey)
 	require.Equal(t, "gemini-main", aiSetting.Providers[1].Id)
+	require.Equal(t, "oci-main", aiSetting.Providers[2].Id)
+	require.Equal(t, "ocid1.generativeaiproject.oc1.us-chicago-1.example", aiSetting.Providers[2].Project)
 
 	ts.Close()
 }

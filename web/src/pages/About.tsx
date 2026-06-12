@@ -2,6 +2,7 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import TileSpriteStrip from "@/components/Placeholder/TileSpriteStrip";
 import { TILE_SPRITES, type TileSprite } from "@/components/Placeholder/tileSprites";
+import DesktopUpdateSection from "@/components/Settings/DesktopUpdateSection";
 import SettingGroup from "@/components/Settings/SettingGroup";
 import SettingSection from "@/components/Settings/SettingSection";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ const SPRITE_SCALE = 2;
 
 const PRODUCT_LINKS = [
   { label: "Website", href: "https://usememos.com/" },
-  { label: "GitHub", href: "https://github.com/usememos/memos" },
+  { label: "GitHub", href: "https://github.com/engchina/no.1-memos" },
   { label: "Docs", href: "https://usememos.com/docs" },
 ];
 
@@ -124,6 +125,8 @@ const About = () => {
                 ))}
               </div>
             </SettingGroup>
+
+            <DesktopUpdateSection />
 
             <SettingGroup showSeparator title="Sponsors" description="Featured sponsors helping keep Memos open-source and independent.">
               <section aria-label="Sponsors" className="grid gap-3 sm:grid-cols-2">

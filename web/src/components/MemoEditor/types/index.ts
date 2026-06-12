@@ -11,6 +11,5 @@ export type {
   MemoEditorProps,
   SlashCommandsProps,
   TagSuggestionsProps,
-  VisibilitySelectorProps,
 } from "./components";
 export type { LocationState } from "./insert-menu";

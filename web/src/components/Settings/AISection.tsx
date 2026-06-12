@@ -34,6 +34,7 @@ type LocalAIProvider = {
   title: string;
   type: InstanceSetting_AIProviderType;
   endpoint: string;
+  project: string;
   apiKey: string;
   apiKeySet: boolean;
   apiKeyHint: string;
@@ -46,7 +47,11 @@ type LocalTranscription = {
   prompt: string;
 };
 
-const providerTypeOptions = [InstanceSetting_AIProviderType.OPENAI, InstanceSetting_AIProviderType.GEMINI];
+const providerTypeOptions = [
+  InstanceSetting_AIProviderType.OPENAI,
+  InstanceSetting_AIProviderType.GEMINI,
+  InstanceSetting_AIProviderType.OCI_ENTERPRISE_AI,
+];
 
 const byokNotes = ["setting.ai.byok-key-note", "setting.ai.byok-storage-note", "setting.ai.byok-model-note"] as const;
 
@@ -58,7 +63,14 @@ const createProviderID = () => {
 };
 
 const getProviderTypeLabel = (type: InstanceSetting_AIProviderType) => {
+  if (type === InstanceSetting_AIProviderType.OCI_ENTERPRISE_AI) {
+    return "OCI Enterprise AI";
+  }
   return InstanceSetting_AIProviderType[type] ?? "UNKNOWN";
+};
+
+const providerSupportsTranscription = (provider: LocalAIProvider | undefined) => {
+  return !!provider && (provider.type === InstanceSetting_AIProviderType.OPENAI || provider.type === InstanceSetting_AIProviderType.GEMINI);
 };
 
 const toLocalProvider = (provider: InstanceSetting_AIProviderConfig): LocalAIProvider => ({
@@ -66,6 +78,7 @@ const toLocalProvider = (provider: InstanceSetting_AIProviderConfig): LocalAIPro
   title: provider.title,
   type: provider.type,
   endpoint: provider.endpoint,
+  project: provider.project,
   apiKey: "",
   apiKeySet: provider.apiKeySet,
   apiKeyHint: provider.apiKeyHint,
@@ -83,6 +96,7 @@ const newProvider = (): LocalAIProvider => ({
   title: "",
   type: InstanceSetting_AIProviderType.OPENAI,
   endpoint: "",
+  project: "",
   apiKey: "",
   apiKeySet: false,
   apiKeyHint: "",
@@ -94,6 +108,7 @@ const toProviderConfig = (provider: LocalAIProvider) =>
     title: provider.title.trim(),
     type: provider.type,
     endpoint: provider.endpoint.trim(),
+    project: provider.project.trim(),
     apiKey: provider.apiKey,
   });
 
@@ -134,10 +149,11 @@ const AISection = () => {
   const originalTranscription = useMemo(() => toLocalTranscription(originalSetting.transcription), [originalSetting.transcription]);
   const transcriptionHasChanges = !isEqual(transcription, originalTranscription);
 
-  const transcriptionProviderRef = useMemo(
+  const selectedTranscriptionProvider = useMemo(
     () => providers.find((provider) => provider.id === transcription.providerId),
     [providers, transcription.providerId],
   );
+  const transcriptionProviderRef = providerSupportsTranscription(selectedTranscriptionProvider) ? selectedTranscriptionProvider : undefined;
 
   // Persists the AI setting using a specific providers list and transcription
   // value. Provider operations pass originalSetting.transcription so an
@@ -174,25 +190,46 @@ const AISection = () => {
   const handleSaveProvider = async (provider: LocalAIProvider) => {
     const title = provider.title.trim();
     const endpoint = provider.endpoint.trim();
+    const project = provider.project.trim();
+    const isOCIEnterpriseAI = provider.type === InstanceSetting_AIProviderType.OCI_ENTERPRISE_AI;
 
     if (!title) {
       toast.error(t("setting.ai.provider-title-required"));
+      return;
+    }
+    if (isOCIEnterpriseAI && !endpoint) {
+      toast.error(t("setting.ai.endpoint-required"));
+      return;
+    }
+    if (isOCIEnterpriseAI && !project) {
+      toast.error(t("setting.ai.project-required"));
       return;
     }
     if (!provider.apiKeySet && !provider.apiKey.trim()) {
       toast.error(t("setting.ai.api-key-required"));
       return;
     }
-
-    const normalizedProvider = { ...provider, title, endpoint };
+    const normalizedProvider = {
+      ...provider,
+      title,
+      endpoint,
+      project: isOCIEnterpriseAI ? project : "",
+    };
     const exists = providers.some((item) => item.id === normalizedProvider.id);
     const nextProviders = exists
       ? providers.map((item) => (item.id === normalizedProvider.id ? normalizedProvider : item))
       : [...providers, normalizedProvider];
+    const nextTranscription =
+      originalSetting.transcription?.providerId === normalizedProvider.id && !providerSupportsTranscription(normalizedProvider)
+        ? create(InstanceSetting_TranscriptionConfigSchema, {})
+        : originalSetting.transcription;
 
-    const ok = await persistAISetting(nextProviders, originalSetting.transcription, "Update AI provider");
+    const ok = await persistAISetting(nextProviders, nextTranscription, "Update AI provider");
     if (!ok) return;
     setProviders(nextProviders);
+    if (transcription.providerId === normalizedProvider.id && !providerSupportsTranscription(normalizedProvider)) {
+      setTranscription((prev) => ({ ...prev, providerId: "" }));
+    }
     setEditingProvider(undefined);
   };
 
@@ -221,7 +258,9 @@ const AISection = () => {
 
   const handleSaveTranscription = async () => {
     if (transcription.providerId && !transcriptionProviderRef) {
-      toast.error(t("setting.ai.transcription-empty-providers"));
+      toast.error(
+        selectedTranscriptionProvider ? t("setting.ai.transcription-unsupported-provider") : t("setting.ai.transcription-empty-providers"),
+      );
       return;
     }
     await persistAISetting(providers, toTranscriptionConfig(transcription), "Update transcription");
@@ -279,7 +318,10 @@ const AISection = () => {
               key: "endpoint",
               header: t("setting.ai.endpoint"),
               render: (_, provider: LocalAIProvider) => (
-                <span className="font-mono text-xs">{provider.endpoint || t("setting.ai.default-endpoint")}</span>
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-mono text-xs">{provider.endpoint || t("setting.ai.default-endpoint")}</span>
+                  {provider.project && <span className="font-mono text-xs text-muted-foreground">{provider.project}</span>}
+                </div>
               ),
             },
             {
@@ -362,7 +404,8 @@ interface TranscriptionFormProps {
 
 const TranscriptionForm = ({ providers, transcription, referencedProvider, onChange }: TranscriptionFormProps) => {
   const t = useTranslate();
-  const noProviders = providers.length === 0;
+  const transcriptionProviders = providers.filter(providerSupportsTranscription);
+  const noProviders = transcriptionProviders.length === 0;
 
   const update = (partial: Partial<LocalTranscription>) => {
     onChange({ ...transcription, ...partial });
@@ -389,14 +432,18 @@ const TranscriptionForm = ({ providers, transcription, referencedProvider, onCha
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__none__">{t("setting.ai.transcription-no-provider")}</SelectItem>
-            {providers.map((provider) => (
+            {transcriptionProviders.map((provider) => (
               <SelectItem key={provider.id} value={provider.id}>
                 {provider.title || provider.id}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        {noProviders && <p className="text-xs text-muted-foreground">{t("setting.ai.transcription-empty-providers")}</p>}
+        {noProviders && (
+          <p className="text-xs text-muted-foreground">
+            {providers.length === 0 ? t("setting.ai.transcription-empty-providers") : t("setting.ai.transcription-no-supported-providers")}
+          </p>
+        )}
         {referencedProvider && !referencedProvider.apiKeySet && (
           <p className="text-xs text-destructive">{t("setting.ai.transcription-warning-no-key")}</p>
         )}
@@ -451,6 +498,7 @@ interface AIProviderDialogProps {
 const AIProviderDialog = ({ provider, onOpenChange, onSave }: AIProviderDialogProps) => {
   const t = useTranslate();
   const [draft, setDraft] = useState<LocalAIProvider>(() => provider ?? newProvider());
+  const isOCIEnterpriseAI = draft.type === InstanceSetting_AIProviderType.OCI_ENTERPRISE_AI;
 
   useEffect(() => {
     const next = provider ?? newProvider();
@@ -483,7 +531,13 @@ const AIProviderDialog = ({ provider, onOpenChange, onSave }: AIProviderDialogPr
             <Label>{t("setting.ai.provider-type")}</Label>
             <Select
               value={String(draft.type)}
-              onValueChange={(value) => updateDraft({ type: Number(value) as InstanceSetting_AIProviderType })}
+              onValueChange={(value) => {
+                const nextType = Number(value) as InstanceSetting_AIProviderType;
+                updateDraft({
+                  type: nextType,
+                  project: nextType === InstanceSetting_AIProviderType.OCI_ENTERPRISE_AI ? draft.project : "",
+                });
+              }}
             >
               <SelectTrigger className="w-full">
                 <SelectValue />
@@ -505,8 +559,18 @@ const AIProviderDialog = ({ provider, onOpenChange, onSave }: AIProviderDialogPr
               onChange={(e) => updateDraft({ endpoint: e.target.value })}
               placeholder={getDefaultEndpointPlaceholder(draft.type)}
             />
-            <p className="text-xs text-muted-foreground">{t("setting.ai.endpoint-hint")}</p>
+            <p className="text-xs text-muted-foreground">
+              {isOCIEnterpriseAI ? t("setting.ai.oci-endpoint-hint") : t("setting.ai.endpoint-hint")}
+            </p>
           </div>
+
+          {isOCIEnterpriseAI && (
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label>{t("setting.ai.project")}</Label>
+              <Input value={draft.project} onChange={(e) => updateDraft({ project: e.target.value })} />
+              <p className="text-xs text-muted-foreground">{t("setting.ai.project-hint")}</p>
+            </div>
+          )}
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label>{t("setting.ai.api-key")}</Label>
@@ -539,6 +603,8 @@ const getDefaultEndpointPlaceholder = (type: InstanceSetting_AIProviderType) => 
       return "https://api.openai.com/v1";
     case InstanceSetting_AIProviderType.GEMINI:
       return "https://generativelanguage.googleapis.com/v1beta";
+    case InstanceSetting_AIProviderType.OCI_ENTERPRISE_AI:
+      return "https://inference.generativeai.${region}.oci.oraclecloud.com/openai/v1";
     default:
       return "";
   }

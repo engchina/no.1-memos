@@ -41,17 +41,9 @@ export const useFilteredMemoStats = (options: UseFilteredMemoStatsOptions = {}):
 
   // home/profile: use backend per-user stats (full tag set, not page-limited)
   const { data: userStats, isLoading: isLoadingUserStats } = useUserStats(userName);
-  // explore/archived: fetch backend grouped stats and aggregate them locally.
-  // ListAllUserStats AND's the request filter with the server's auth filter, so
-  // private memos are not included unless explicitly visible to the current user.
-  const exploreVisibilityFilter = currentUser != null ? 'visibility in ["PUBLIC", "PROTECTED"]' : 'visibility in ["PUBLIC"]';
-  const allUserStatsRequest =
-    context === "explore"
-      ? { state: State.NORMAL, filter: exploreVisibilityFilter }
-      : context === "archived"
-        ? { state: State.ARCHIVED }
-        : {};
-  const shouldFetchAllUserStats = context === "explore" || (context === "archived" && !!currentUser?.name);
+  // archived: fetch backend grouped stats and aggregate them locally.
+  const allUserStatsRequest = context === "archived" ? { state: State.ARCHIVED } : {};
+  const shouldFetchAllUserStats = context === "archived" && !!currentUser?.name;
   const { data: allUserStats = [], isLoading: isLoadingAllUserStats } = useAllUserStats(allUserStatsRequest, {
     enabled: shouldFetchAllUserStats,
   });
@@ -61,7 +53,7 @@ export const useFilteredMemoStats = (options: UseFilteredMemoStatsOptions = {}):
     let activityStats: Record<string, number> = {};
     let tagCount: Record<string, number> = {};
 
-    if (context === "explore" || context === "archived") {
+    if (context === "archived") {
       const displayDates: string[] = [];
       for (const stats of allUserStats) {
         for (const [tag, count] of Object.entries(stats.tagCount ?? {})) {

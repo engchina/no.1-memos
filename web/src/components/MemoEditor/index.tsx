@@ -1,16 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
-import { useAuth } from "@/contexts/AuthContext";
 import { useInstance } from "@/contexts/InstanceContext";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { memoKeys } from "@/hooks/useMemoQueries";
 import { userKeys } from "@/hooks/useUserQueries";
 import { handleError } from "@/lib/error";
 import { cn } from "@/lib/utils";
-import { InstanceSetting_Key } from "@/types/proto/api/v1/instance_service_pb";
+import { InstanceSetting_AIProviderType, InstanceSetting_Key } from "@/types/proto/api/v1/instance_service_pb";
 import { useTranslate } from "@/utils/i18n";
-import { convertVisibilityFromString } from "@/utils/memo";
 import {
   AudioRecorderPanel,
   EditorContent,
@@ -50,7 +48,6 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
   const currentUser = useCurrentUser();
   const editorRef = useRef<EditorRefActions>(null);
   const { state, actions, dispatch } = useEditorContext();
-  const { userGeneralSetting } = useAuth();
   const { aiSetting, fetchSetting } = useInstance();
   const [isAudioRecorderOpen, setIsAudioRecorderOpen] = useState(false);
   const [isTranscribingAudio, setIsTranscribingAudio] = useState(false);
@@ -60,11 +57,11 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
     const providerId = aiSetting.transcription?.providerId ?? "";
     if (!providerId) return false;
     const provider = aiSetting.providers.find((p) => p.id === providerId);
-    return Boolean(provider?.apiKeySet);
+    return Boolean(
+      provider?.apiKeySet &&
+        (provider.type === InstanceSetting_AIProviderType.OPENAI || provider.type === InstanceSetting_AIProviderType.GEMINI),
+    );
   }, [aiSetting.providers, aiSetting.transcription?.providerId]);
-
-  // Get default visibility from user settings
-  const defaultVisibility = userGeneralSetting?.memoVisibility ? convertVisibilityFromString(userGeneralSetting.memoVisibility) : undefined;
 
   const { isInitialized } = useMemoInit({
     editorRef,
@@ -72,7 +69,6 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
     cacheKey,
     username: currentUser?.name ?? "",
     autoFocus,
-    defaultVisibility,
     defaultCreateTime,
   });
   const isDraftCacheEnabled = !memo;
@@ -276,9 +272,6 @@ const MemoEditorImpl: React.FC<MemoEditorProps> = ({
 
       // Reset editor state to initial values
       dispatch(actions.reset());
-      if (!memoName && defaultVisibility) {
-        dispatch(actions.setMetadata({ visibility: defaultVisibility }));
-      }
       // Re-seed the calendar-derived timestamps so the popover stays visible
       // and subsequent memos in the same filter session keep the prefilled date.
       // Without this, the live-sync effect won't re-fire (its deps don't change

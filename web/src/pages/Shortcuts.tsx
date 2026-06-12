@@ -12,7 +12,6 @@ import {
   PlusIcon,
   SaveIcon,
   SearchIcon,
-  ShieldIcon,
   TagsIcon,
   Trash2Icon,
   XIcon,
@@ -50,12 +49,6 @@ const shortcutExamples = [
     icon: Clock3Icon,
   },
   {
-    title: "Public memos",
-    filter: 'visibility == "PUBLIC"',
-    description: "Only public memos.",
-    icon: ShieldIcon,
-  },
-  {
     title: "Project tags",
     filter: 'tag in ["work", "personal"]',
     description: "Match one or more exact tags.",
@@ -89,7 +82,6 @@ const shortcutExamples = [
 
 const filterFields = [
   "content.contains(...)",
-  "visibility",
   "pinned",
   "tag in [...]",
   "tags.exists(...)",

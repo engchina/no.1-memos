@@ -9,6 +9,7 @@ use std::{
 use tauri::{
     AppHandle, Listener, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::{
     process::{CommandChild, CommandEvent},
     ShellExt,
@@ -20,6 +21,9 @@ const ZOOM_LEVELS: &[f64] = &[
 ];
 
 const ZOOM_INIT_SCRIPT: &str = include_str!("../init/zoom.js");
+const EXTERNAL_LINKS_INIT_SCRIPT: &str = include_str!("../init/external-links.js");
+const DESKTOP_UPDATE_INIT_SCRIPT: &str = include_str!("../init/update.js");
+const DESKTOP_UPDATE_VERSION_PLACEHOLDER: &str = "\"__NO1_MEMOS_DESKTOP_VERSION__\"";
 
 struct ServerProcess(Mutex<Option<CommandChild>>);
 struct ZoomState(Mutex<f64>);
@@ -43,6 +47,11 @@ fn save_zoom(app: &AppHandle, factor: f64) {
         }
         let _ = fs::write(path, format!("{factor}"));
     }
+}
+
+fn desktop_update_init_script(version: &str) -> String {
+    let version_json = serde_json::to_string(version).unwrap_or_else(|_| "\"0.0.0\"".to_string());
+    DESKTOP_UPDATE_INIT_SCRIPT.replace(DESKTOP_UPDATE_VERSION_PLACEHOLDER, &version_json)
 }
 
 fn apply_zoom(window: &WebviewWindow, state: &ZoomState, factor: f64) {
@@ -80,6 +89,16 @@ fn handle_zoom_action(app: &AppHandle, action: &str) {
         _ => return,
     };
     apply_zoom(&window, &state, next);
+}
+
+/// Opens a vetted external URL with the system default handler.
+fn open_external(app: &AppHandle, url: &str) {
+    let allowed = Url::parse(url)
+        .map(|parsed| matches!(parsed.scheme(), "http" | "https" | "mailto"))
+        .unwrap_or(false);
+    if allowed {
+        let _ = app.opener().open_url(url, None::<&str>);
+    }
 }
 
 /// Prefer a fixed port so origin-keyed browser storage (localStorage etc.)
@@ -165,6 +184,7 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(ServerProcess(Mutex::new(None)))
         .manage(ZoomState(Mutex::new(1.0)))
         .setup(|app| {
@@ -172,12 +192,21 @@ pub fn run() {
 
             let initial_zoom = load_zoom(&handle);
             *handle.state::<ZoomState>().0.lock().unwrap() = initial_zoom;
+            let update_init_script =
+                desktop_update_init_script(&handle.package_info().version.to_string());
 
             let zoom_handle = handle.clone();
             app.listen_any("desktop-zoom", move |event| {
                 // Payload arrives JSON-encoded (e.g. "\"in\"").
                 if let Ok(action) = serde_json::from_str::<String>(event.payload()) {
                     handle_zoom_action(&zoom_handle, &action);
+                }
+            });
+
+            let open_handle = handle.clone();
+            app.listen_any("desktop-open-external", move |event| {
+                if let Ok(url) = serde_json::from_str::<String>(event.payload()) {
+                    open_external(&open_handle, &url);
                 }
             });
 
@@ -189,6 +218,8 @@ pub fn run() {
                 .min_inner_size(800.0, 600.0)
                 .center()
                 .initialization_script(ZOOM_INIT_SCRIPT)
+                .initialization_script(EXTERNAL_LINKS_INIT_SCRIPT)
+                .initialization_script(update_init_script.as_str())
                 .build()?;
 
             let port = pick_free_port();

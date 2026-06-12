@@ -30,10 +30,6 @@ vi.mock("@/components/MemoMetadata", () => ({
   RelationListView: () => null,
 }));
 
-vi.mock("@/components/MemoReactionListView", () => ({
-  MemoReactionListView: () => null,
-}));
-
 vi.mock("@/components/MemoView/hooks", () => ({
   useMemoHandlers: () => ({
     handleMemoContentClick: vi.fn(),

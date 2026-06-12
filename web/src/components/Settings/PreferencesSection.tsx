@@ -1,15 +1,11 @@
 import { create } from "@bufbuild/protobuf";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUpdateUserGeneralSetting } from "@/hooks/useUserQueries";
-import { Visibility } from "@/types/proto/api/v1/memo_service_pb";
 import { UserSetting_GeneralSetting, UserSetting_GeneralSettingSchema } from "@/types/proto/api/v1/user_service_pb";
 import { loadLocale, useTranslate } from "@/utils/i18n";
-import { convertVisibilityFromString, convertVisibilityToString } from "@/utils/memo";
 import { loadTheme } from "@/utils/theme";
 import LocaleSelect from "../LocaleSelect";
 import ThemeSelect from "../ThemeSelect";
-import VisibilityIcon from "../VisibilityIcon";
 import SettingGroup from "./SettingGroup";
 import { SettingList, SettingListItem } from "./SettingList";
 import SettingSection from "./SettingSection";
@@ -25,17 +21,6 @@ const PreferencesSection = () => {
     // Persist to user settings
     updateUserGeneralSetting(
       { generalSetting: { locale }, updateMask: ["locale"] },
-      {
-        onSuccess: () => {
-          refetchSettings();
-        },
-      },
-    );
-  };
-
-  const handleDefaultMemoVisibilityChanged = (value: string) => {
-    updateUserGeneralSetting(
-      { generalSetting: { memoVisibility: value }, updateMask: ["memo_visibility"] },
       {
         onSuccess: () => {
           refetchSettings();
@@ -63,7 +48,6 @@ const PreferencesSection = () => {
     generalSetting ||
     create(UserSetting_GeneralSettingSchema, {
       locale: "en",
-      memoVisibility: "PRIVATE",
       theme: "system",
     });
 
@@ -77,37 +61,6 @@ const PreferencesSection = () => {
 
           <SettingListItem label={t("setting.preference.theme")} description={t("setting.preference.theme-description")}>
             <ThemeSelect value={setting.theme} onValueChange={handleThemeChange} />
-          </SettingListItem>
-        </SettingList>
-      </SettingGroup>
-
-      <SettingGroup
-        title={t("setting.preference.memo-defaults-title")}
-        description={t("setting.preference.memo-defaults-description")}
-        showSeparator
-      >
-        <SettingList>
-          <SettingListItem
-            label={t("setting.preference.default-memo-visibility")}
-            description={t("setting.preference.default-memo-visibility-description")}
-          >
-            <Select value={setting.memoVisibility || "PRIVATE"} onValueChange={handleDefaultMemoVisibilityChanged}>
-              <SelectTrigger className="min-w-fit">
-                <div className="flex items-center gap-2">
-                  <VisibilityIcon visibility={convertVisibilityFromString(setting.memoVisibility)} />
-                  <SelectValue />
-                </div>
-              </SelectTrigger>
-              <SelectContent>
-                {[Visibility.PRIVATE, Visibility.PROTECTED, Visibility.PUBLIC]
-                  .map((v) => convertVisibilityToString(v))
-                  .map((item) => (
-                    <SelectItem key={item} value={item} className="whitespace-nowrap">
-                      {t(`memo.visibility.${item.toLowerCase() as Lowercase<typeof item>}`)}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
           </SettingListItem>
         </SettingList>
       </SettingGroup>

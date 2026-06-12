@@ -5,12 +5,10 @@ import { getAccessToken, hasStoredToken, isTokenExpired, REQUEST_TOKEN_EXPIRY_BU
 import { AIService } from "./types/proto/api/v1/ai_service_pb";
 import { AttachmentService } from "./types/proto/api/v1/attachment_service_pb";
 import { AuthService } from "./types/proto/api/v1/auth_service_pb";
-import { IdentityProviderService } from "./types/proto/api/v1/idp_service_pb";
 import { InstanceService } from "./types/proto/api/v1/instance_service_pb";
 import { MemoService } from "./types/proto/api/v1/memo_service_pb";
 import { ShortcutService } from "./types/proto/api/v1/shortcut_service_pb";
 import { UserService } from "./types/proto/api/v1/user_service_pb";
-import { redirectOnAuthFailure } from "./utils/auth-redirect";
 
 interface RequestWithHeader {
   header: Headers;
@@ -165,15 +163,12 @@ const authInterceptor: Interceptor = (next) => async (req) => {
       throw error;
     }
 
-    try {
-      const newToken = await refreshAndGetAccessToken();
-      setAuthorizationHeader(req, newToken);
-      req.header.set(RETRY_HEADER, RETRY_HEADER_VALUE);
-      return await next(req);
-    } catch (refreshError) {
-      redirectOnAuthFailure();
-      throw refreshError;
-    }
+    // No auth pages to redirect to in the desktop app: if the refresh fails
+    // too, surface the error to the caller.
+    const newToken = await refreshAndGetAccessToken();
+    setAuthorizationHeader(req, newToken);
+    req.header.set(RETRY_HEADER, RETRY_HEADER_VALUE);
+    return await next(req);
   }
 };
 
@@ -198,6 +193,3 @@ export const memoServiceClient = createClient(MemoService, transport);
 export const attachmentServiceClient = createClient(AttachmentService, transport);
 export const aiServiceClient = createClient(AIService, transport);
 export const shortcutServiceClient = createClient(ShortcutService, transport);
-
-// Configuration service clients
-export const identityProviderServiceClient = createClient(IdentityProviderService, transport);

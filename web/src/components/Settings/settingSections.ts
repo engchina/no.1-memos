@@ -3,44 +3,24 @@ import {
   CogIcon,
   DatabaseIcon,
   HeartHandshakeIcon,
-  KeyIcon,
   LibraryIcon,
   type LucideIcon,
-  MailIcon,
   Settings2Icon,
   TagsIcon,
   UserIcon,
-  UsersIcon,
-  WebhookIcon,
 } from "lucide-react";
 import { type ComponentType } from "react";
 import AISection from "@/components/Settings/AISection";
 import InstanceSection from "@/components/Settings/InstanceSection";
-import MemberSection from "@/components/Settings/MemberSection";
 import MemoRelatedSettings from "@/components/Settings/MemoRelatedSettings";
 import MyAccountSection from "@/components/Settings/MyAccountSection";
-import NotificationSection from "@/components/Settings/NotificationSection";
 import PreferencesSection from "@/components/Settings/PreferencesSection";
 import ResourceStatsSection from "@/components/Settings/ResourceStatsSection";
-import SSOSection from "@/components/Settings/SSOSection";
 import StorageSection from "@/components/Settings/StorageSection";
 import TagsSection from "@/components/Settings/TagsSection";
-import WebhookSection from "@/components/Settings/WebhookSection";
 import { InstanceSetting_Key } from "@/types/proto/api/v1/instance_service_pb";
 
-export type SettingSectionKey =
-  | "my-account"
-  | "preference"
-  | "webhook"
-  | "member"
-  | "system"
-  | "memo"
-  | "storage"
-  | "notification"
-  | "sso"
-  | "tags"
-  | "ai"
-  | "resource-stats";
+export type SettingSectionKey = "my-account" | "preference" | "system" | "memo" | "storage" | "tags" | "ai" | "resource-stats";
 
 type SettingSectionScope = "basic" | "admin";
 
@@ -67,20 +47,6 @@ export const SETTINGS_SECTIONS: SettingSectionDefinition[] = [
     labelKey: "setting.preference.label",
     icon: CogIcon,
     component: PreferencesSection,
-  },
-  {
-    key: "webhook",
-    scope: "basic",
-    labelKey: "setting.webhook.label",
-    icon: WebhookIcon,
-    component: WebhookSection,
-  },
-  {
-    key: "member",
-    scope: "admin",
-    labelKey: "setting.member.label",
-    icon: UsersIcon,
-    component: MemberSection,
   },
   {
     key: "system",
@@ -110,21 +76,6 @@ export const SETTINGS_SECTIONS: SettingSectionDefinition[] = [
     icon: DatabaseIcon,
     component: StorageSection,
     preloadSettingKeys: [InstanceSetting_Key.STORAGE],
-  },
-  {
-    key: "notification",
-    scope: "admin",
-    labelKey: "setting.notification.label",
-    icon: MailIcon,
-    component: NotificationSection,
-    preloadSettingKeys: [InstanceSetting_Key.NOTIFICATION],
-  },
-  {
-    key: "sso",
-    scope: "admin",
-    labelKey: "setting.sso.label",
-    icon: KeyIcon,
-    component: SSOSection,
   },
   {
     key: "ai",

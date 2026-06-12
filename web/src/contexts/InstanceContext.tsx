@@ -12,8 +12,6 @@ import {
   InstanceSetting_Key,
   InstanceSetting_MemoRelatedSetting,
   InstanceSetting_MemoRelatedSettingSchema,
-  InstanceSetting_NotificationSetting,
-  InstanceSetting_NotificationSettingSchema,
   InstanceSetting_StorageSetting,
   InstanceSetting_StorageSettingSchema,
 } from "@/types/proto/api/v1/instance_service_pb";
@@ -40,7 +38,6 @@ interface InstanceContextValue extends InstanceState {
   generalSetting: InstanceSetting_GeneralSetting;
   memoRelatedSetting: InstanceSetting_MemoRelatedSetting;
   storageSetting: InstanceSetting_StorageSetting;
-  notificationSetting: InstanceSetting_NotificationSetting;
   aiSetting: InstanceSetting_AISetting;
   initialize: () => Promise<void>;
   fetchSetting: (key: InstanceSetting_Key) => Promise<void>;
@@ -84,14 +81,6 @@ export function InstanceProvider({ children }: { children: ReactNode }) {
       return setting.value.value;
     }
     return create(InstanceSetting_StorageSettingSchema, {});
-  }, [state.settings]);
-
-  const notificationSetting = useMemo((): InstanceSetting_NotificationSetting => {
-    const setting = state.settings.find((s) => s.name === `${instanceSettingNamePrefix}NOTIFICATION`);
-    if (setting?.value.case === "notificationSetting") {
-      return setting.value.value;
-    }
-    return create(InstanceSetting_NotificationSettingSchema, {});
   }, [state.settings]);
 
   const aiSetting = useMemo((): InstanceSetting_AISetting => {
@@ -189,25 +178,13 @@ export function InstanceProvider({ children }: { children: ReactNode }) {
       generalSetting,
       memoRelatedSetting,
       storageSetting,
-      notificationSetting,
       aiSetting,
       initialize,
       fetchSetting,
       fetchSettings,
       updateSetting,
     }),
-    [
-      state,
-      generalSetting,
-      memoRelatedSetting,
-      storageSetting,
-      notificationSetting,
-      aiSetting,
-      initialize,
-      fetchSetting,
-      fetchSettings,
-      updateSetting,
-    ],
+    [state, generalSetting, memoRelatedSetting, storageSetting, aiSetting, initialize, fetchSetting, fetchSettings, updateSetting],
   );
 
   return <InstanceContext.Provider value={value}>{children}</InstanceContext.Provider>;

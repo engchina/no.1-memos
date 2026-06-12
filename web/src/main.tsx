@@ -10,6 +10,7 @@ import "./index.css";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { refreshAccessToken } from "@/connect";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { DesktopUpdateProvider } from "@/contexts/DesktopUpdateContext";
 import { InstanceProvider, useInstance } from "@/contexts/InstanceContext";
 import { ViewProvider } from "@/contexts/ViewContext";
 import { useLiveMemoRefresh } from "@/hooks/useLiveMemoRefresh";
@@ -42,7 +43,7 @@ function AppInitializer({ children }: { children: React.ReactNode }) {
 
   // Proactively refresh token on window focus to prevent 401 errors
   // Only enabled when user is authenticated
-  // Related: https://github.com/usememos/memos/issues/5589
+  // Related: https://github.com/engchina/no.1-memos/issues/5589
   useTokenRefreshOnFocus(refreshAccessToken, !!currentUser);
 
   // Live refresh: listen for memo changes via SSE and invalidate caches.
@@ -62,10 +63,12 @@ function Main() {
         <InstanceProvider>
           <AuthProvider>
             <ViewProvider>
-              <AppInitializer>
-                <RouterProvider router={router} />
-                <Toaster position="top-right" />
-              </AppInitializer>
+              <DesktopUpdateProvider>
+                <AppInitializer>
+                  <RouterProvider router={router} />
+                  <Toaster position="top-right" />
+                </AppInitializer>
+              </DesktopUpdateProvider>
             </ViewProvider>
           </AuthProvider>
         </InstanceProvider>

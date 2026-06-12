@@ -22,6 +22,10 @@ dist
 # VSCode settings
 .vscode
 
+# Local agent/tool output
+.codex/
+.claude/
+
 # Git worktrees
 .worktrees/
 

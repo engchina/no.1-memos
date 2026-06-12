@@ -442,31 +442,9 @@ func SaveAttachmentBlob(ctx context.Context, profile *profile.Profile, stores *s
 	}
 
 	if instanceStorageSetting.StorageType == storepb.InstanceStorageSetting_LOCAL {
-		filepathTemplate := "assets/{timestamp}_{uuid}_{filename}"
-		if instanceStorageSetting.FilepathTemplate != "" {
-			filepathTemplate = instanceStorageSetting.FilepathTemplate
-		}
-
-		internalPath := filepathTemplate
-		if !strings.Contains(internalPath, "{filename}") {
-			internalPath = filepath.Join(internalPath, "{filename}")
-		}
-		internalPath = replaceFilenameWithPathTemplate(internalPath, create.Filename)
-		internalPath = filepath.ToSlash(internalPath)
-
-		// Ensure the directory exists.
-		osPath := filepath.FromSlash(internalPath)
-		if !filepath.IsAbs(osPath) {
-			osPath = filepath.Join(profile.Data, osPath)
-		}
-		osPath = ensureUniqueLocalAttachmentPath(osPath, create.UID)
-		internalPath = filepath.ToSlash(osPath)
-		if !filepath.IsAbs(filepath.FromSlash(internalPath)) {
-			internalPath, err = filepath.Rel(profile.Data, osPath)
-			if err != nil {
-				return errors.Wrap(err, "Failed to get relative path")
-			}
-			internalPath = filepath.ToSlash(internalPath)
+		osPath, reference, err := buildLocalAttachmentStoragePath(profile, instanceStorageSetting, create.Filename, create.UID)
+		if err != nil {
+			return errors.Wrap(err, "Failed to build local attachment path")
 		}
 		dir := filepath.Dir(osPath)
 		if err = os.MkdirAll(dir, os.ModePerm); err != nil {
@@ -477,7 +455,7 @@ func SaveAttachmentBlob(ctx context.Context, profile *profile.Profile, stores *s
 		if err := os.WriteFile(osPath, create.Blob, 0644); err != nil {
 			return errors.Wrap(err, "Failed to write file")
 		}
-		create.Reference = internalPath
+		create.Reference = reference
 		create.Blob = nil
 		create.StorageType = storepb.AttachmentStorageType_LOCAL
 	} else if instanceStorageSetting.StorageType == storepb.InstanceStorageSetting_S3 {
@@ -524,10 +502,7 @@ func SaveAttachmentBlob(ctx context.Context, profile *profile.Profile, stores *s
 func (s *APIV1Service) GetAttachmentBlob(attachment *store.Attachment) ([]byte, error) {
 	// For local storage, read the file from the local disk.
 	if attachment.StorageType == storepb.AttachmentStorageType_LOCAL {
-		attachmentPath := filepath.FromSlash(attachment.Reference)
-		if !filepath.IsAbs(attachmentPath) {
-			attachmentPath = filepath.Join(s.Profile.Data, attachmentPath)
-		}
+		attachmentPath := resolveLocalAttachmentReference(s.Profile, attachment.Reference)
 
 		file, err := os.Open(attachmentPath)
 		if err != nil {

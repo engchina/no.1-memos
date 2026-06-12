@@ -8,8 +8,8 @@ body:
         Thanks for suggesting an improvement. Please describe the problem and workflow first so maintainers can evaluate the request.
 
         Before submitting:
-        - Search [existing feature requests](https://github.com/usememos/memos/issues?q=label%3Aenhancement) to avoid duplicates.
-        - Use [Discussions](https://github.com/usememos/memos/discussions) for broad ideas, setup help, or questions.
+        - Search [existing feature requests](https://github.com/engchina/no.1-memos/issues?q=label%3Aenhancement) to avoid duplicates.
+        - Use [Discussions](https://github.com/engchina/no.1-memos/discussions) for broad ideas, setup help, or questions.
         - Keep one feature request focused on one user problem.
 
   - type: checkboxes

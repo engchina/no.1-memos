@@ -4,7 +4,6 @@ export interface MemoViewProps {
   memo: Memo;
   compact?: boolean;
   showCreator?: boolean;
-  showVisibility?: boolean;
   showPinned?: boolean;
   className?: string;
   parentPage?: string;
@@ -14,7 +13,6 @@ export interface MemoViewProps {
 
 export interface MemoHeaderProps {
   showCreator?: boolean;
-  showVisibility?: boolean;
   showPinned?: boolean;
 }
 

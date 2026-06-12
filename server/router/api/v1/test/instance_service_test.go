@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +12,8 @@ import (
 
 	v1pb "github.com/usememos/memos/proto/gen/api/v1"
 	storepb "github.com/usememos/memos/proto/gen/store"
+	apiv1 "github.com/usememos/memos/server/router/api/v1"
+	"github.com/usememos/memos/store"
 )
 
 func TestGetInstanceProfile(t *testing.T) {
@@ -733,6 +736,85 @@ func TestUpdateInstanceSetting(t *testing.T) {
 		require.Equal(t, "s3-v2.example.com", stored.GetS3Config().GetEndpoint())
 	})
 
+	t.Run("UpdateInstanceSetting - local path can move existing files", func(t *testing.T) {
+		ts := NewTestService(t)
+		defer ts.Cleanup()
+
+		hostUser, err := ts.CreateHostUser(ctx, "storage-admin")
+		require.NoError(t, err)
+		adminCtx := ts.CreateUserContext(ctx, hostUser.ID)
+		regularUser, err := ts.CreateRegularUser(ctx, "storage-user")
+		require.NoError(t, err)
+		userCtx := ts.CreateUserContext(ctx, regularUser.ID)
+
+		_, err = ts.Store.UpsertInstanceSetting(ctx, &storepb.InstanceSetting{
+			Key: storepb.InstanceSettingKey_STORAGE,
+			Value: &storepb.InstanceSetting_StorageSetting{
+				StorageSetting: &storepb.InstanceStorageSetting{
+					StorageType:       storepb.InstanceStorageSetting_LOCAL,
+					FilepathTemplate:  "assets/{filename}",
+					UploadSizeLimitMb: 30,
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		attachment, err := ts.Service.CreateAttachment(userCtx, &v1pb.CreateAttachmentRequest{
+			Attachment: &v1pb.Attachment{
+				Filename: "move-me.txt",
+				Type:     "text/plain",
+				Content:  []byte("move me"),
+			},
+		})
+		require.NoError(t, err)
+		attachmentUID, err := apiv1.ExtractAttachmentUIDFromName(attachment.Name)
+		require.NoError(t, err)
+		storedBefore, err := ts.Store.GetAttachment(ctx, &store.FindAttachment{UID: &attachmentUID})
+		require.NoError(t, err)
+		require.NotNil(t, storedBefore)
+
+		oldPath := filepath.Clean(filepath.FromSlash(storedBefore.Reference))
+		if !filepath.IsAbs(oldPath) {
+			oldPath = filepath.Join(ts.Profile.Data, oldPath)
+		}
+		require.FileExists(t, oldPath)
+
+		newLocalStoragePath := filepath.Join(ts.Profile.Data, "local-attachments-new")
+		_, err = ts.Service.UpdateInstanceSetting(adminCtx, &v1pb.UpdateInstanceSettingRequest{
+			Setting: &v1pb.InstanceSetting{
+				Name: "instance/settings/STORAGE",
+				Value: &v1pb.InstanceSetting_StorageSetting_{
+					StorageSetting: &v1pb.InstanceSetting_StorageSetting{
+						StorageType:            v1pb.InstanceSetting_StorageSetting_LOCAL,
+						FilepathTemplate:       "assets/{filename}",
+						UploadSizeLimitMb:      30,
+						LocalStoragePath:       newLocalStoragePath,
+						MoveExistingLocalFiles: true,
+					},
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		storedAfter, err := ts.Store.GetAttachment(ctx, &store.FindAttachment{UID: &attachmentUID})
+		require.NoError(t, err)
+		require.NotNil(t, storedAfter)
+		require.NotEqual(t, storedBefore.Reference, storedAfter.Reference)
+
+		newPath := filepath.Clean(filepath.FromSlash(storedAfter.Reference))
+		if !filepath.IsAbs(newPath) {
+			newPath = filepath.Join(ts.Profile.Data, newPath)
+		}
+		require.NoFileExists(t, oldPath)
+		require.FileExists(t, newPath)
+		require.Contains(t, newPath, filepath.Join(newLocalStoragePath, "assets"))
+
+		blob, err := ts.Service.GetAttachmentBlob(storedAfter)
+		require.NoError(t, err)
+		require.Equal(t, []byte("move me"), blob)
+		require.DirExists(t, newLocalStoragePath)
+	})
+
 	t.Run("UpdateInstanceSetting - AI provider keys are write-only and preserved on empty", func(t *testing.T) {
 		ts := NewTestService(t)
 		defer ts.Cleanup()
@@ -798,6 +880,68 @@ func TestUpdateInstanceSetting(t *testing.T) {
 		require.Equal(t, "OpenAI primary", stored.GetProviders()[0].GetTitle())
 	})
 
+	t.Run("UpdateInstanceSetting - OCI Enterprise AI provider requires endpoint and project", func(t *testing.T) {
+		ts := NewTestService(t)
+		defer ts.Cleanup()
+
+		hostUser, err := ts.CreateHostUser(ctx, "oci-admin")
+		require.NoError(t, err)
+		adminCtx := ts.CreateUserContext(ctx, hostUser.ID)
+
+		baseSetting := func(provider *v1pb.InstanceSetting_AIProviderConfig) *v1pb.InstanceSetting {
+			return &v1pb.InstanceSetting{
+				Name: "instance/settings/AI",
+				Value: &v1pb.InstanceSetting_AiSetting{
+					AiSetting: &v1pb.InstanceSetting_AISetting{
+						Providers: []*v1pb.InstanceSetting_AIProviderConfig{provider},
+					},
+				},
+			}
+		}
+
+		_, err = ts.Service.UpdateInstanceSetting(adminCtx, &v1pb.UpdateInstanceSettingRequest{
+			Setting: baseSetting(&v1pb.InstanceSetting_AIProviderConfig{
+				Id:     "oci-main",
+				Title:  "OCI Enterprise AI",
+				Type:   v1pb.InstanceSetting_OCI_ENTERPRISE_AI,
+				ApiKey: "oci-key",
+			}),
+		})
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "endpoint is required")
+
+		_, err = ts.Service.UpdateInstanceSetting(adminCtx, &v1pb.UpdateInstanceSettingRequest{
+			Setting: baseSetting(&v1pb.InstanceSetting_AIProviderConfig{
+				Id:       "oci-main",
+				Title:    "OCI Enterprise AI",
+				Type:     v1pb.InstanceSetting_OCI_ENTERPRISE_AI,
+				Endpoint: "https://inference.generativeai.us-chicago-1.oci.oraclecloud.com/openai/v1",
+				ApiKey:   "oci-key",
+			}),
+		})
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "project is required")
+
+		resp, err := ts.Service.UpdateInstanceSetting(adminCtx, &v1pb.UpdateInstanceSettingRequest{
+			Setting: baseSetting(&v1pb.InstanceSetting_AIProviderConfig{
+				Id:       "oci-main",
+				Title:    "OCI Enterprise AI",
+				Type:     v1pb.InstanceSetting_OCI_ENTERPRISE_AI,
+				Endpoint: "https://inference.generativeai.us-chicago-1.oci.oraclecloud.com/openai/v1",
+				Project:  "ocid1.generativeaiproject.oc1.us-chicago-1.example",
+				ApiKey:   "oci-key",
+			}),
+		})
+		require.NoError(t, err)
+		require.Len(t, resp.GetAiSetting().GetProviders(), 1)
+		require.Equal(t, "ocid1.generativeaiproject.oc1.us-chicago-1.example", resp.GetAiSetting().GetProviders()[0].GetProject())
+
+		stored, err := ts.Store.GetInstanceAISetting(ctx)
+		require.NoError(t, err)
+		require.Equal(t, storepb.AIProviderType_OCI_ENTERPRISE_AI, stored.GetProviders()[0].GetType())
+		require.Equal(t, "ocid1.generativeaiproject.oc1.us-chicago-1.example", stored.GetProviders()[0].GetProject())
+	})
+
 	t.Run("UpdateInstanceSetting - transcription provider_id must reference an existing provider", func(t *testing.T) {
 		ts := NewTestService(t)
 		defer ts.Cleanup()
@@ -828,6 +972,40 @@ func TestUpdateInstanceSetting(t *testing.T) {
 		})
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "transcription provider_id")
+	})
+
+	t.Run("UpdateInstanceSetting - transcription rejects OCI Enterprise AI provider", func(t *testing.T) {
+		ts := NewTestService(t)
+		defer ts.Cleanup()
+
+		hostUser, err := ts.CreateHostUser(ctx, "oci-transcription-admin")
+		require.NoError(t, err)
+		adminCtx := ts.CreateUserContext(ctx, hostUser.ID)
+
+		_, err = ts.Service.UpdateInstanceSetting(adminCtx, &v1pb.UpdateInstanceSettingRequest{
+			Setting: &v1pb.InstanceSetting{
+				Name: "instance/settings/AI",
+				Value: &v1pb.InstanceSetting_AiSetting{
+					AiSetting: &v1pb.InstanceSetting_AISetting{
+						Providers: []*v1pb.InstanceSetting_AIProviderConfig{
+							{
+								Id:       "oci-main",
+								Title:    "OCI Enterprise AI",
+								Type:     v1pb.InstanceSetting_OCI_ENTERPRISE_AI,
+								Endpoint: "https://inference.generativeai.us-chicago-1.oci.oraclecloud.com/openai/v1",
+								Project:  "ocid1.generativeaiproject.oc1.us-chicago-1.example",
+								ApiKey:   "oci-key",
+							},
+						},
+						Transcription: &v1pb.InstanceSetting_TranscriptionConfig{
+							ProviderId: "oci-main",
+						},
+					},
+				},
+			},
+		})
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "does not support transcription")
 	})
 
 	t.Run("UpdateInstanceSetting - transcription strings are length-capped", func(t *testing.T) {

@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -135,6 +136,43 @@ func TestCreateAttachment(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []byte("first-image"), firstBlob)
 		require.Equal(t, []byte("second-image"), secondBlob)
+	})
+
+	t.Run("LocalStorage_CustomBasePath", func(t *testing.T) {
+		_, err := ts.Store.UpsertInstanceSetting(ctx, &storepb.InstanceSetting{
+			Key: storepb.InstanceSettingKey_STORAGE,
+			Value: &storepb.InstanceSetting_StorageSetting{
+				StorageSetting: &storepb.InstanceStorageSetting{
+					StorageType:      storepb.InstanceStorageSetting_LOCAL,
+					FilepathTemplate: "assets/{filename}",
+					LocalStoragePath: "custom-local",
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		attachment, err := ts.Service.CreateAttachment(userCtx, &v1pb.CreateAttachmentRequest{
+			Attachment: &v1pb.Attachment{
+				Filename: "custom-path.txt",
+				Type:     "text/plain",
+				Content:  []byte("custom path content"),
+			},
+		})
+		require.NoError(t, err)
+
+		attachmentUID, err := apiv1.ExtractAttachmentUIDFromName(attachment.Name)
+		require.NoError(t, err)
+		storedAttachment, err := ts.Store.GetAttachment(ctx, &store.FindAttachment{UID: &attachmentUID})
+		require.NoError(t, err)
+		require.NotNil(t, storedAttachment)
+
+		storedPath := filepath.Clean(filepath.FromSlash(storedAttachment.Reference))
+		require.True(t, filepath.IsAbs(storedPath))
+		require.Contains(t, storedPath, filepath.Join(ts.Profile.Data, "custom-local", "assets"))
+
+		blob, err := ts.Service.GetAttachmentBlob(storedAttachment)
+		require.NoError(t, err)
+		require.Equal(t, []byte("custom path content"), blob)
 	})
 }
 

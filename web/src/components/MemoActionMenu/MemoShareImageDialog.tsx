@@ -1,4 +1,4 @@
-import { DownloadIcon, ImageIcon, Loader2Icon, Share2Icon } from "lucide-react";
+import { DownloadIcon, ImageIcon, Loader2Icon } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ const MemoShareImageDialog = ({ open, onOpenChange }: MemoShareImageDialogProps)
   const dialogWidth = useMemo(() => getMemoShareDialogWidth(previewWidth), [previewWidth]);
   const previewRenderWidth = useMemo(() => getMemoShareRenderWidth(previewWidth, dialogWidth), [dialogWidth, previewWidth]);
 
-  const createShareBlob = useCallback(async () => {
+  const createImageBlob = useCallback(async () => {
     const preview = previewRef.current;
     if (!preview) {
       throw new Error("Preview is not ready");
@@ -41,7 +41,7 @@ const MemoShareImageDialog = ({ open, onOpenChange }: MemoShareImageDialogProps)
   const handleDownload = useCallback(async () => {
     setIsRendering(true);
     try {
-      const blob = await createShareBlob();
+      const blob = await createImageBlob();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -54,37 +54,7 @@ const MemoShareImageDialog = ({ open, onOpenChange }: MemoShareImageDialogProps)
     } finally {
       setIsRendering(false);
     }
-  }, [createShareBlob, memo.name, t]);
-
-  const handleNativeShare = useCallback(async () => {
-    if (typeof navigator.share !== "function") {
-      return;
-    }
-
-    setIsRendering(true);
-    try {
-      const blob = await createShareBlob();
-      const file = new File([blob], buildMemoShareImageFileName(memo.name), { type: "image/png" });
-      if (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] })) {
-        toast.error(t("memo.share.image-share-failed"));
-        return;
-      }
-
-      await navigator.share({
-        files: [file],
-        title: memo.content.slice(0, 60),
-      });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        toast.error(t("memo.share.image-share-failed"));
-      }
-    } finally {
-      setIsRendering(false);
-    }
-  }, [createShareBlob, memo.content, memo.name, t]);
-
-  const supportsNativeShare =
-    typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function";
+  }, [createImageBlob, memo.name, t]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -107,17 +77,6 @@ const MemoShareImageDialog = ({ open, onOpenChange }: MemoShareImageDialogProps)
           </div>
 
           <DialogFooter className="shrink-0 border-t border-border/60 px-4 py-3 sm:px-5">
-            {supportsNativeShare && (
-              <Button
-                variant="ghost"
-                className="text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                onClick={handleNativeShare}
-                disabled={isRendering}
-              >
-                {isRendering ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <Share2Icon className="mr-2 h-4 w-4" />}
-                {t("memo.share.image-share")}
-              </Button>
-            )}
             <Button
               variant="outline"
               className="border-border/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"

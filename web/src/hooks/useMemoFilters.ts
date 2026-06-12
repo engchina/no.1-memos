@@ -2,20 +2,6 @@ import { useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemoFilterContext } from "@/contexts/MemoFilterContext";
 import { buildMemoCreatorFilter } from "@/helpers/resource-names";
-import { Visibility } from "@/types/proto/api/v1/memo_service_pb";
-
-const getVisibilityName = (visibility: Visibility): string => {
-  switch (visibility) {
-    case Visibility.PUBLIC:
-      return "PUBLIC";
-    case Visibility.PROTECTED:
-      return "PROTECTED";
-    case Visibility.PRIVATE:
-      return "PRIVATE";
-    default:
-      return "PRIVATE";
-  }
-};
 
 const getShortcutId = (name: string): string => {
   const parts = name.split("/");
@@ -28,11 +14,10 @@ export interface UseMemoFiltersOptions {
   creatorName?: string;
   includeShortcuts?: boolean;
   includePinned?: boolean;
-  visibilities?: Visibility[];
 }
 
 export const useMemoFilters = (options: UseMemoFiltersOptions = {}): string | undefined => {
-  const { creatorName, includeShortcuts = false, includePinned = false, visibilities } = options;
+  const { creatorName, includeShortcuts = false, includePinned = false } = options;
 
   const { shortcuts } = useAuth();
   const { filters, shortcut: currentShortcut } = useMemoFilterContext();
@@ -85,12 +70,6 @@ export const useMemoFilters = (options: UseMemoFiltersOptions = {}): string | un
       }
     }
 
-    // Add visibility filter if specified
-    if (visibilities && visibilities.length > 0) {
-      const visibilityValues = visibilities.map((v) => `"${getVisibilityName(v)}"`).join(", ");
-      conditions.push(`visibility in [${visibilityValues}]`);
-    }
-
     return conditions.length > 0 ? conditions.join(" && ") : undefined;
-  }, [creatorName, includeShortcuts, includePinned, visibilities, selectedShortcut, filters]);
+  }, [creatorName, includeShortcuts, includePinned, selectedShortcut, filters]);
 };

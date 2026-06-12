@@ -1,14 +1,4 @@
-import {
-  ArchiveIcon,
-  CheckIcon,
-  GlobeIcon,
-  InfoIcon,
-  LogOutIcon,
-  PaletteIcon,
-  SettingsIcon,
-  SquareUserIcon,
-  User2Icon,
-} from "lucide-react";
+import { ArchiveIcon, CheckIcon, GlobeIcon, InfoIcon, PaletteIcon, SettingsIcon, User2Icon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { useSSEConnectionStatus } from "@/hooks/useLiveMemoRefresh";
@@ -40,7 +30,7 @@ const UserMenu = (props: Props) => {
   const t = useTranslate();
   const navigateTo = useNavigateTo();
   const currentUser = useCurrentUser();
-  const { userGeneralSetting, refetchSettings, logout } = useAuth();
+  const { userGeneralSetting, refetchSettings } = useAuth();
   const { mutate: updateUserGeneralSetting } = useUpdateUserGeneralSetting(currentUser?.name);
   const sseStatus = useSSEConnectionStatus();
   const currentLocale = getLocaleWithFallback(userGeneralSetting?.locale);
@@ -76,32 +66,6 @@ const UserMenu = (props: Props) => {
     );
   };
 
-  const handleSignOut = async () => {
-    // First, clear auth state and cache BEFORE doing anything else
-    await logout();
-
-    try {
-      // Then clear user-specific localStorage items
-      // Preserve app-wide settings (theme, locale, view preferences, tag view settings)
-      const keysToPreserve = ["memos-theme", "memos-locale", "memos-view-setting", "tag-view-as-tree", "tag-tree-auto-expand"];
-      const keysToRemove: string[] = [];
-
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && !keysToPreserve.includes(key)) {
-          keysToRemove.push(key);
-        }
-      }
-
-      keysToRemove.forEach((key) => localStorage.removeItem(key));
-    } catch {
-      // Ignore errors from localStorage operations
-    }
-
-    // Always redirect to auth page (use replace to prevent back navigation)
-    window.location.replace(Routes.AUTH);
-  };
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={!currentUser}>
@@ -134,10 +98,6 @@ const UserMenu = (props: Props) => {
         </div>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem onClick={() => navigateTo(`/u/${encodeURIComponent(currentUser?.username ?? "")}`)}>
-          <SquareUserIcon className="size-4 text-muted-foreground" />
-          {t("common.profile")}
-        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigateTo(Routes.ARCHIVED)}>
           <ArchiveIcon className="size-4 text-muted-foreground" />
           {t("common.archived")}
@@ -173,10 +133,6 @@ const UserMenu = (props: Props) => {
         <DropdownMenuItem onClick={() => navigateTo(Routes.SETTING)}>
           <SettingsIcon className="size-4 text-muted-foreground" />
           {t("common.settings")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={handleSignOut}>
-          <LogOutIcon className="size-4 text-muted-foreground" />
-          {t("common.sign-out")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

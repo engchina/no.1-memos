@@ -1,20 +1,18 @@
 import { create } from "@bufbuild/protobuf";
 import { isEqual } from "lodash-es";
-import { CloudIcon, DatabaseIcon, FolderIcon, LucideIcon } from "lucide-react";
+import { DatabaseIcon, FolderIcon, LucideIcon } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Switch } from "@/components/ui/switch";
 import { useInstance } from "@/contexts/InstanceContext";
 import { cn } from "@/lib/utils";
 import {
   InstanceSetting_Key,
   InstanceSetting_StorageSetting,
-  InstanceSetting_StorageSetting_S3Config,
-  InstanceSetting_StorageSetting_S3ConfigSchema,
   InstanceSetting_StorageSetting_StorageType,
   InstanceSetting_StorageSettingSchema,
   InstanceSettingSchema,
@@ -31,11 +29,11 @@ const DEFAULT_FILEPATH_TEMPLATE = "assets/{timestamp}_{uuid}_{filename}";
 type StorageTypeOption = {
   storageType: InstanceSetting_StorageSetting_StorageType;
   id: string;
-  titleKey: "setting.storage.type-database" | "setting.storage.type-local" | "setting.storage.type-s3";
-  descriptionKey: "setting.storage.database-description" | "setting.storage.local-description" | "setting.storage.s3-description";
+  titleKey: "setting.storage.type-database" | "setting.storage.type-local";
+  descriptionKey: "setting.storage.database-description" | "setting.storage.local-description";
   noteKeys: readonly [
-    "setting.storage.database-note-backup" | "setting.storage.local-note-path" | "setting.storage.s3-note-scale",
-    "setting.storage.database-note-size" | "setting.storage.local-note-backup" | "setting.storage.s3-note-config",
+    "setting.storage.database-note-backup" | "setting.storage.local-note-path",
+    "setting.storage.database-note-size" | "setting.storage.local-note-backup",
   ];
   icon: LucideIcon;
   badges?: readonly ("setting.storage.badge-default" | "setting.storage.badge-recommended")[];
@@ -59,14 +57,6 @@ const storageTypeOptions: StorageTypeOption[] = [
     noteKeys: ["setting.storage.database-note-backup", "setting.storage.database-note-size"],
     icon: DatabaseIcon,
   },
-  {
-    storageType: InstanceSetting_StorageSetting_StorageType.S3,
-    id: "storage-type-s3",
-    titleKey: "setting.storage.type-s3",
-    descriptionKey: "setting.storage.s3-description",
-    noteKeys: ["setting.storage.s3-note-scale", "setting.storage.s3-note-config"],
-    icon: CloudIcon,
-  },
 ];
 
 const StorageSection = () => {
@@ -74,15 +64,21 @@ const StorageSection = () => {
   const saveInstanceSetting = useInstanceSettingUpdater();
   const { storageSetting: originalSetting } = useInstance();
   const [instanceStorageSetting, setInstanceStorageSetting] = useState<InstanceSetting_StorageSetting>(originalSetting);
+  const [moveExistingLocalFiles, setMoveExistingLocalFiles] = useState(false);
 
   const selectedStorageOption = useMemo(
     () => storageTypeOptions.find((option) => option.storageType === instanceStorageSetting.storageType) ?? storageTypeOptions[0],
     [instanceStorageSetting.storageType],
   );
   const SelectedStorageIcon = selectedStorageOption.icon;
+  const localStoragePathChanged = useMemo(
+    () => originalSetting.localStoragePath.trim() !== instanceStorageSetting.localStoragePath.trim(),
+    [instanceStorageSetting.localStoragePath, originalSetting.localStoragePath],
+  );
 
   useEffect(() => {
     setInstanceStorageSetting(originalSetting);
+    setMoveExistingLocalFiles(false);
   }, [originalSetting]);
 
   const allowSaveStorageSetting = useMemo(() => {
@@ -92,18 +88,6 @@ const StorageSection = () => {
 
     if (instanceStorageSetting.storageType === InstanceSetting_StorageSetting_StorageType.LOCAL) {
       if (instanceStorageSetting.filepathTemplate.length === 0) {
-        return false;
-      }
-    } else if (instanceStorageSetting.storageType === InstanceSetting_StorageSetting_StorageType.S3) {
-      const hasExistingS3Config = originalSetting.s3Config !== undefined;
-      if (
-        !instanceStorageSetting.filepathTemplate ||
-        !instanceStorageSetting.s3Config?.accessKeyId ||
-        (!hasExistingS3Config && !instanceStorageSetting.s3Config?.accessKeySecret) ||
-        !instanceStorageSetting.s3Config?.endpoint ||
-        !instanceStorageSetting.s3Config?.region ||
-        !instanceStorageSetting.s3Config?.bucket
-      ) {
         return false;
       }
     }
@@ -132,27 +116,19 @@ const StorageSection = () => {
     );
   };
 
-  const handleS3FieldChange = (field: keyof InstanceSetting_StorageSetting_S3Config, value: string | boolean) => {
-    const existing = instanceStorageSetting.s3Config;
+  const handleLocalStoragePathChanged = (event: React.ChangeEvent<HTMLInputElement>) => {
     setInstanceStorageSetting(
       create(InstanceSetting_StorageSettingSchema, {
-        storageType: instanceStorageSetting.storageType,
-        filepathTemplate: instanceStorageSetting.filepathTemplate,
-        uploadSizeLimitMb: instanceStorageSetting.uploadSizeLimitMb,
-        s3Config: create(InstanceSetting_StorageSetting_S3ConfigSchema, {
-          accessKeyId: existing?.accessKeyId ?? "",
-          accessKeySecret: existing?.accessKeySecret ?? "",
-          endpoint: existing?.endpoint ?? "",
-          region: existing?.region ?? "",
-          bucket: existing?.bucket ?? "",
-          usePathStyle: existing?.usePathStyle ?? false,
-          [field]: value,
-        }),
+        ...instanceStorageSetting,
+        localStoragePath: event.target.value,
       }),
     );
   };
 
   const handleStorageTypeChanged = (storageType: InstanceSetting_StorageSetting_StorageType) => {
+    if (storageType !== InstanceSetting_StorageSetting_StorageType.LOCAL) {
+      setMoveExistingLocalFiles(false);
+    }
     setInstanceStorageSetting(
       create(InstanceSetting_StorageSettingSchema, {
         ...instanceStorageSetting,
@@ -163,13 +139,21 @@ const StorageSection = () => {
   };
 
   const saveInstanceStorageSetting = async () => {
+    const storageSetting = create(InstanceSetting_StorageSettingSchema, {
+      ...instanceStorageSetting,
+      moveExistingLocalFiles:
+        instanceStorageSetting.storageType === InstanceSetting_StorageSetting_StorageType.LOCAL &&
+        localStoragePathChanged &&
+        moveExistingLocalFiles,
+    });
+
     await saveInstanceSetting({
       key: InstanceSetting_Key.STORAGE,
       setting: create(InstanceSettingSchema, {
         name: buildInstanceSettingName(InstanceSetting_Key.STORAGE),
         value: {
           case: "storageSetting",
-          value: instanceStorageSetting,
+          value: storageSetting,
         },
       }),
       errorContext: "Update storage settings",
@@ -272,68 +256,41 @@ const StorageSection = () => {
             />
           </SettingRow>
         )}
-      </SettingGroup>
 
-      {instanceStorageSetting.storageType === InstanceSetting_StorageSetting_StorageType.S3 && (
-        <SettingGroup
-          title={t("setting.storage.s3-configuration")}
-          description={t("setting.storage.s3-configuration-description")}
-          showSeparator
-        >
-          <SettingRow label={t("setting.storage.accesskey")} description={t("setting.storage.accesskey-description")}>
-            <Input
-              className="w-64"
-              value={instanceStorageSetting.s3Config?.accessKeyId ?? ""}
-              onChange={(e) => handleS3FieldChange("accessKeyId", e.target.value)}
-            />
-          </SettingRow>
-
+        {instanceStorageSetting.storageType === InstanceSetting_StorageSetting_StorageType.LOCAL && (
           <SettingRow
-            label={t("setting.storage.secretkey")}
-            description={
-              originalSetting.s3Config ? t("setting.storage.secretkey-preserve-description") : t("setting.storage.secretkey-description")
-            }
+            label={t("setting.storage.local-storage-path")}
+            description={t("setting.storage.local-storage-path-description")}
+            vertical
           >
             <Input
-              className="w-64"
-              type="password"
-              value={instanceStorageSetting.s3Config?.accessKeySecret ?? ""}
-              onChange={(e) => handleS3FieldChange("accessKeySecret", e.target.value)}
+              className="w-full max-w-lg font-mono"
+              value={instanceStorageSetting.localStoragePath}
+              placeholder={t("setting.storage.local-storage-path-placeholder")}
+              onChange={handleLocalStoragePathChanged}
             />
           </SettingRow>
+        )}
 
-          <SettingRow label={t("setting.storage.endpoint")} description={t("setting.storage.endpoint-description")}>
-            <Input
-              className="w-64"
-              value={instanceStorageSetting.s3Config?.endpoint ?? ""}
-              onChange={(e) => handleS3FieldChange("endpoint", e.target.value)}
-            />
-          </SettingRow>
-
-          <SettingRow label={t("setting.storage.region")} description={t("setting.storage.region-description")}>
-            <Input
-              className="w-64"
-              value={instanceStorageSetting.s3Config?.region ?? ""}
-              onChange={(e) => handleS3FieldChange("region", e.target.value)}
-            />
-          </SettingRow>
-
-          <SettingRow label={t("setting.storage.bucket")} description={t("setting.storage.bucket-description")}>
-            <Input
-              className="w-64"
-              value={instanceStorageSetting.s3Config?.bucket ?? ""}
-              onChange={(e) => handleS3FieldChange("bucket", e.target.value)}
-            />
-          </SettingRow>
-
-          <SettingRow label={t("setting.storage.use-path-style")} description={t("setting.storage.use-path-style-description")}>
-            <Switch
-              checked={instanceStorageSetting.s3Config?.usePathStyle ?? false}
-              onCheckedChange={(checked) => handleS3FieldChange("usePathStyle", checked)}
-            />
-          </SettingRow>
-        </SettingGroup>
-      )}
+        {instanceStorageSetting.storageType === InstanceSetting_StorageSetting_StorageType.LOCAL && localStoragePathChanged && (
+          <SettingPanel className="rounded-md border border-border bg-background px-3 py-3">
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="move-existing-local-files"
+                checked={moveExistingLocalFiles}
+                onCheckedChange={(checked) => setMoveExistingLocalFiles(checked === true)}
+                className="mt-0.5"
+              />
+              <Label htmlFor="move-existing-local-files" className="flex cursor-pointer flex-col gap-1 text-sm font-normal">
+                <span className="font-medium text-foreground">{t("setting.storage.move-existing-local-files")}</span>
+                <span className="text-xs leading-5 text-muted-foreground">
+                  {t("setting.storage.move-existing-local-files-description")}
+                </span>
+              </Label>
+            </div>
+          </SettingPanel>
+        )}
+      </SettingGroup>
 
       <div className="w-full flex justify-end">
         <Button disabled={!allowSaveStorageSetting} onClick={saveInstanceStorageSetting}>

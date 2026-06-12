@@ -108,7 +108,17 @@ func (s *APIV1Service) computeInstanceStats(ctx context.Context) (*v1pb.Instance
 	})
 
 	g.Go(func() error {
-		size, err := walkLocalStorage(s.Profile.Data)
+		storageSetting, err := s.Store.GetInstanceStorageSetting(gctx)
+		if err != nil {
+			record("local_storage", err)
+			return nil
+		}
+		localStoragePath, err := resolveLocalStorageBasePath(s.Profile, storageSetting)
+		if err != nil {
+			record("local_storage", err)
+			return nil
+		}
+		size, err := walkLocalStorage(localStoragePath)
 		if err != nil {
 			record("local_storage", err)
 			return nil

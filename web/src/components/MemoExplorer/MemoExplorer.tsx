@@ -6,7 +6,7 @@ import StatisticsView from "../StatisticsView";
 import ShortcutsSection from "./ShortcutsSection";
 import TagsSection from "./TagsSection";
 
-export type MemoExplorerContext = "home" | "explore" | "archived" | "profile";
+export type MemoExplorerContext = "home" | "archived";
 
 export interface MemoExplorerFeatures {
   search?: boolean;
@@ -25,25 +25,11 @@ interface Props {
 
 const getDefaultFeatures = (context: MemoExplorerContext): MemoExplorerFeatures => {
   switch (context) {
-    case "explore":
-      return {
-        search: true,
-        statistics: true,
-        shortcuts: false, // Global explore doesn't use shortcuts
-        tags: true,
-      };
     case "archived":
       return {
         search: true,
         statistics: true,
         shortcuts: false, // Archived doesn't typically use shortcuts
-        tags: true,
-      };
-    case "profile":
-      return {
-        search: true,
-        statistics: true,
-        shortcuts: false, // Profile view doesn't use shortcuts
         tags: true,
       };
     case "home":
@@ -78,7 +64,7 @@ const MemoExplorer = (props: Props) => {
       <div className="mt-1 px-1 w-full">
         {features.statistics && <StatisticsView statisticsData={statisticsData} />}
         {features.shortcuts && currentUser && <ShortcutsSection />}
-        {features.tags && <TagsSection readonly={context === "explore"} tagCount={tagCount} />}
+        {features.tags && <TagsSection tagCount={tagCount} />}
       </div>
     </aside>
   );
